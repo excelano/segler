@@ -65,7 +65,7 @@ website = "https://excelano.com/segler/"
 support = "https://excelano.com/support/?app=Segler&channel=Mac%20App%20Store"
 privacy = "https://excelano.com/legal/#segler"
 description = """
-Segler ist ein Editor für DocLang-Dokumente. Sie öffnen ein Dokument, lesen es, wie ein Leser es läse, berichtigen, was das Modell falsch gelesen hat, und speichern dieselbe Datei mit Ihren Änderungen und sonst nichts anderem.
+Segler ist ein Editor für DocLang-Dokumente. Sie öffnen ein Dokument, lesen es, wie ein Leser es läse, prüfen es an der Seite, die das Modell gelesen hat, und berichtigen, was es falsch gelesen hat.
 
 DocLang ist das offene Auszeichnungsformat für Dokumente, die Sprachmodelle lesen und schreiben: der Aufbau, der Text, das Layout und die Lesereihenfolge eines Dokuments in einer Datei, von der LF AI & Data Foundation. Das meiste DocLang stammt von einem Modell aus einem PDF oder einem Scan, und ein Modell irrt sich mitunter: eine falsch gelesene Zeile, eine Überschrift, die für einen Absatz gehalten wurde, eine Tabellenzelle in der falschen Spalte. In Segler beheben Sie solche Fehler.
 
@@ -75,13 +75,13 @@ Das Dokument, wie ein Leser es sähe: Überschriften, Absätze, Listen, Tabellen
 
 WAS SIE TUN KÖNNEN
 
-Eine Zeile dort neu tippen, wo Sie sie lesen — einen Absatz, einen Listeneintrag, eine Tabellenzelle. Trägt eine Zeile Fett oder Kursiv, stehen ihre Auszeichnungen im Feld, damit eine Korrektur sie behält und damit Formatierung hinzukommen kann. Die Ebene einer Überschrift ändern, oder die Klasse einer Liste oder eines Bildes. Die Art einer Zelle von Zelle auf Spaltenkopf ändern. Einen Rahmen berichtigen oder löschen. Die Beschriftung oder die Lage eines Elements ändern. Ein Element entfernen, das dort nicht hingehört. Jede Änderung lässt sich rückgängig machen.
+Eine Zeile dort neu tippen, wo Sie sie lesen: einen Absatz, einen Listeneintrag, eine Tabellenzelle. Trägt eine Zeile Fett oder Kursiv, stehen ihre Auszeichnungen im Feld, damit eine Korrektur sie behält und damit Formatierung hinzukommen kann. Die Ebene einer Überschrift ändern, oder die Klasse einer Liste oder eines Bildes. Die Art einer Zelle von Zelle auf Spaltenkopf ändern. Einen Rahmen berichtigen oder löschen. Die Beschriftung oder die Lage eines Elements ändern. Ein Element entfernen, das dort nicht hingehört. Jede Änderung lässt sich rückgängig machen.
 
 Segler prüft das Dokument während der Arbeit gegen die DocLang-Spezifikation und listet auf, was es findet; jedes Problem ist einen Klick von seinem Element entfernt.
 
 WAS EIN SPEICHERN TUT
 
-Speichern schreibt die geöffnete Datei mit Ihren Änderungen und sonst nichts anderem. Auszeichnung, die Sie nicht angefasst haben, wird Byte für Byte zurückgeschrieben, samt Kommentaren und Leerraum. Die Seitenbilder eines Archivs und alles Übrige darin werden unangetastet übernommen. Ein Dokument, das Sie nicht geändert haben, wird gar nicht erst neu geschrieben.
+Speichern schreibt die geöffnete Datei mit Ihren Änderungen. Auszeichnung, die Sie nicht angefasst haben, wird Byte für Byte zurückgeschrieben, samt Kommentaren und Leerraum. Die Seitenbilder eines Archivs und alles Übrige darin werden unangetastet übernommen. Ein Dokument, das Sie nicht geändert haben, wird gar nicht erst neu geschrieben.
 
 WAS ES NICHT TUT
 
@@ -97,7 +97,7 @@ Segler ist Open Source unter derselben Lizenz wie DocLang selbst, und die Biblio
 [locales."de-de".apple]
 name = "Segler"
 subtitle = "DocLang-Dokumente bearbeiten"
-promotional-text = "Ein DocLang-Dokument öffnen, es lesen, wie ein Leser es läse, es an Ort und Stelle verbessern und dieselbe Datei mit Ihren Änderungen speichern, sonst unverändert."
+promotional-text = "Ein DocLang-Dokument lesen, wie ein Leser es läse, an der Seite prüfen, die das Modell gelesen hat, und dort verbessern, wo Sie es lesen."
 keywords = "DocLang,dclx,dclg,Dokument,Editor,Auszeichnung,XML,OCR,Layout,Korrektur"
 
 [locales."de-de".microsoft]
@@ -107,7 +107,7 @@ Segler ist ein Editor für DocLang, das offene Auszeichnungsformat für Dokument
 
 Segler zeigt ein Dokument, wie ein Leser es sähe, und lässt Sie es dort verbessern: eine verlesene Zeile, die Ebene einer Überschrift, eine Zelle. Trägt das Archiv Seitenbilder, prüfen Sie daran eine zweifelhafte Zeile.
 
-Speichern schreibt die geöffnete Datei mit Ihren Änderungen und sonst nichts.
+Segler prüft das Dokument während der Arbeit gegen die DocLang-Spezifikation.
 """
 features = [
   "Das Dokument, wie ein Leser es sieht: Überschriften, Absätze, Listen, Tabellen und Bilder in der Lesereihenfolge.",
@@ -117,7 +117,6 @@ features = [
   "Seitenbilder neben dem Dokument, wenn das Archiv sie trägt, mit den verorteten Rahmen darüber gezeichnet.",
   "Rückgängig und Wiederholen für jede Änderung.",
   "Prüfung gegen die DocLang-Spezifikation, jedes Problem einen Klick von seinem Element entfernt.",
-  "Speichert die geöffnete Datei mit Ihren Änderungen, sonst unverändert. Auszeichnung, die Sie nicht angefasst haben, wird Byte für Byte zurückgeschrieben.",
   "Keinerlei Netzwerkverbindung. Kein Konto, keine Telemetrie, nichts wird irgendwohin gesendet.",
   "Open Source, und ebenso das Format, das es bearbeitet.",
 ]
@@ -136,7 +135,7 @@ website = "https://excelano.com/segler/"
 support = "https://excelano.com/support/?app=Segler&channel=Mac%20App%20Store"
 privacy = "https://excelano.com/legal/#segler"
 description = """
-Segler is an editor for DocLang documents. Open one, read it as a reader would, correct what the model that produced it got wrong, and save the same file with your edits and nothing else changed.
+Segler is an editor for DocLang documents. Open one, read it as a reader would, check it against the page the model read, and correct what the model got wrong.
 
 DocLang is the open markup format for documents that language models read and write: the structure, the text, the layout and the reading order of a document in one file, from the LF AI & Data Foundation. Most DocLang is produced by a model from a PDF or a scan, and a model is sometimes wrong: a misread line, a heading taken for a paragraph, a table cell in the wrong column. Segler is where you fix them.
 
@@ -146,13 +145,13 @@ The document as a reader would see it: headings, paragraphs, lists, tables and p
 
 WHAT YOU CAN DO
 
-Retype a line where you read it - a paragraph, a list item, a table cell. Where a line carries bold or italic, its tags are shown in the field so a correction keeps them, and so formatting can be added. Change a heading's level, or a list's or picture's class. Change a cell's kind from body to header. Correct or clear a bounding box. Change an element's label or its layer. Remove an element that should not be there. Every edit can be undone.
+Retype a line where you read it: a paragraph, a list item, a table cell. Where a line carries bold or italic, its tags are shown in the field so a correction keeps them, and so formatting can be added. Change a heading's level, or a list's or picture's class. Change a cell's kind from body to header. Correct or clear a bounding box. Change an element's label or its layer. Remove an element that should not be there. Every edit can be undone.
 
 Segler checks the document against the DocLang specification as you work and lists what it finds, each finding a click from its element.
 
 WHAT A SAVE DOES
 
-Save writes the file you opened with your edits applied and nothing else changed. Markup you did not touch is written back byte for byte, including comments and whitespace. An archive's page images and assets are carried across untouched. A document you did not change is not rewritten at all.
+Save writes the file you opened with your edits applied. Markup you did not touch is written back byte for byte, including comments and whitespace. An archive's page images and assets are carried across untouched. A document you did not change is not rewritten at all.
 
 WHAT IT DOES NOT DO
 
@@ -168,7 +167,7 @@ Segler is open source under the same license as DocLang itself, and the library 
 [locales."en-us".apple]
 name = "Segler"
 subtitle = "Edit DocLang documents"
-promotional-text = "Open a DocLang document, read it as a reader would, correct it where you read it, and save the same file with your edits and nothing else changed."
+promotional-text = "Read a DocLang document as a reader would, check it against the page the model read, and correct it where you read it."
 keywords = "doclang,dclx,dclg,document,editor,markup,xml,ocr,layout,review"
 
 [locales."en-us".microsoft]
@@ -178,7 +177,7 @@ Segler is an editor for DocLang, the open markup format for documents that langu
 
 Segler shows such a document as a reader would see it and lets you correct it there: a misread line, a heading's level, a table cell. When the archive carries page images, open them beside the document to check a doubtful line against the scan.
 
-Save writes the file you opened with your edits and nothing else changed.
+Segler checks the document against the DocLang specification as you work.
 """
 features = [
   "The document as a reader sees it: headings, paragraphs, lists, tables and pictures in reading order.",
@@ -188,7 +187,6 @@ features = [
   "Page images beside the document when the archive carries them, with the located boxes drawn over them.",
   "Undo and redo for every edit.",
   "Validation against the DocLang specification, with each finding a click from its element.",
-  "Saves the file you opened with your edits and nothing else changed. Markup you did not touch is written back byte for byte.",
   "No network connection of any kind. No account, no telemetry, nothing sent anywhere.",
   "Open source, and so is the format it edits.",
 ]
