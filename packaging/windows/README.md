@@ -65,7 +65,7 @@ and have not been reproduced here.** They are kept because `uninstall.ps1`
 removes that key on their authority, and because none of them is repairable
 from inside a package: an MSIX runs no code at install time, and one running
 later cannot write the key back, because a package's registry writes are
-virtualised.
+virtualized.
 
 ## What is here
 
@@ -146,7 +146,7 @@ identification Windows has: there is nothing to sniff and no `sub-class-of` to
 fall back on the way shared-mime-info has one.
 
 `FriendlyTypeName` is written as a plain string. The usual form is a reference
-into a binary's resource table — `@C:\path\thing.dll,-123` — which needs
+into a binary's resource table (`@C:\path\thing.dll,-123`), which needs
 `SHLoadIndirectString` to read back, and nothing this project ships would
 resolve one.
 
@@ -155,7 +155,7 @@ resolve one.
 **Windows PowerShell 5.1 reads a script with no byte order mark as ANSI, and an
 em dash in a string literal is then a syntax error.** The UTF-8 bytes of an em
 dash decode under Windows-1252 to three characters, the last of which PowerShell
-accepts as a *string delimiter* — so the string ends in the middle of a sentence
+accepts as a *string delimiter*, so the string ends in the middle of a sentence
 and the parser reports a missing terminator two hundred lines later. Every
 string these scripts print is ASCII, which it should have been anyway: these
 messages go to a console whose code page is nobody's to predict. Comments keep
@@ -186,7 +186,7 @@ thing to run before installing the package over a script install.
 
 **`AssocQueryString` answers `ERROR_NO_APPLICATION_ASSOCIATED` for the
 executable and the command line of a packaged handler** while still returning
-its friendly names, because there is no command line — activation goes through
+its friendly names, because there is no command line: activation goes through
 the app model. A script that verifies an install by looking for an executable
 path will report a correct package as no association at all.
 
@@ -198,7 +198,7 @@ not duplicated here:
 
     cd packaging/windows/make-ico && cargo run --release
 
-Nine sizes each — 16, 20, 24, 32, 40, 48, 64, 128, 256. The three the shell asks
+Nine sizes each: 16, 20, 24, 32, 40, 48, 64, 128, 256. The three the shell asks
 for are 16, 32, and 48; the rest are those again at the display scalings Windows
 offers, plus 256 for the extra-large view. Entries above 48 are stored as PNG
 and the rest as bitmaps, which is the convention and saves a quarter of a
@@ -224,17 +224,17 @@ slipcase-desktop by reading all three crates.
 That is left alone deliberately, and the Start menu shortcut carries no
 AppUserModelID either. Setting one on the shortcut without the process declaring
 the same identity through `SetCurrentProcessExplicitAppUserModelID` would break
-the pairing rather than fix it — and that call is raw FFI, which
+the pairing rather than fix it. That call is raw FFI, which
 `#![deny(unsafe_code)]` puts out of reach. With neither side declaring one,
 Windows derives both from the executable's path, they agree, and pinning and
 taskbar grouping work.
 
 **The window icon is embedded as bytes, not compiled into a resource.** Windows
 takes a window's icon from a resource in the executable, and building one needs
-`rc.exe` or `windres` — a build step `DESIGN.md` §5 keeps out. So `main.rs`
+`rc.exe` or `windres`, a build step `DESIGN.md` §5 keeps out. So `main.rs`
 carries `segler.ico` through `include_bytes!` and hands the 64-pixel entry to
 the window at startup: 64 is a whole multiple of the sizes a display at 100% or
-200% asks for — 16 and 32 in the title bar, 32 and 64 in the task bar — so each
+200% asks for (16 and 32 in the title bar, 32 and 64 in the task bar), so each
 of those is an integer downsample rather than a resample of a resample. It is
 not a multiple of what 125% and 150% ask for, and those are resampled;
 slipcase-desktop looked at both and the cost is nothing a person notices.
@@ -259,7 +259,7 @@ is why it is shaped that way.
 **Signing is not optional for a local install.** The shell will not accept an
 unsigned MSIX, so unlike macOS there is no unsigned build-and-test loop. The
 Store signs what it distributes, so the package that goes up is unsigned and the
-throwaway-signed copy is only for installing locally — and the two must come
+throwaway-signed copy is only for installing locally. The two must come
 from one release binary with no rebuild between, because a rebuild of identical
 source produces a different file. `build-msix.ps1` packs from the same
 `target/release/segler-desktop.exe` every time and only the signature differs,
