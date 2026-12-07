@@ -1457,7 +1457,7 @@ Apache License
 
 ================================================================================
 Apache License 2.0
-Used by: ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, accesskit_winit 0.32.2, constant_time_eq 0.6.1, owned_ttf_parser 0.25.1, spirv 0.4.0+sdk-1.4.341.0
+Used by: ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, accesskit_winit 0.32.2, constant_time_eq 0.6.2, owned_ttf_parser 0.25.1, spirv 0.4.0+sdk-1.4.341.0
 ================================================================================
 
 Apache License
@@ -1637,7 +1637,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 Boost Software License 1.0
-Used by: clipboard-win 5.4.3
+Used by: clipboard-win 5.5.0
 ================================================================================
 
 Boost Software License - Version 1.0 - August 17th, 2003
@@ -1698,7 +1698,7 @@ Used by: uds_windows 1.2.1
 
 ================================================================================
 MIT License
-Used by: atomic-waker 1.1.2, futures-lite 2.6.1
+Used by: atomic-waker 1.1.2, futures-lite 2.7.0
 ================================================================================
 
 ===============================================================================
@@ -1809,7 +1809,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: form_urlencoded 1.2.2
+Used by: form_urlencoded 1.2.3
 ================================================================================
 
 Copyright (c) 2013-2016 The rust-url developers
@@ -1841,7 +1841,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: idna 1.1.0, percent-encoding 2.3.2, url 2.5.8
+Used by: idna 1.1.0, percent-encoding 2.3.2, url 2.5.9
 ================================================================================
 
 Copyright (c) 2013-2025 The rust-url developers
@@ -2336,7 +2336,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: hashbrown 0.16.1, hashbrown 0.17.1
+Used by: hashbrown 0.16.1, hashbrown 0.17.2
 ================================================================================
 
 Copyright (c) 2016 Amanieu d'Antras
@@ -2642,7 +2642,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: signal-hook-registry 1.4.8
+Used by: signal-hook-registry 1.4.9
 ================================================================================
 
 Copyright (c) 2017 tokio-jsonrpc developers
@@ -2796,7 +2796,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: ahash 0.8.12
+Used by: ahash 0.8.16
 ================================================================================
 
 Copyright (c) 2018 Tom Kaitchuck
@@ -2906,39 +2906,6 @@ THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: getrandom 0.3.4
-================================================================================
-
-Copyright (c) 2018-2025 The rust-random Project Developers
-Copyright (c) 2014 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-
-================================================================================
-MIT License
 Used by: zeroize 1.9.2
 ================================================================================
 
@@ -2971,7 +2938,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: getrandom 0.4.3
+Used by: getrandom 0.4.4
 ================================================================================
 
 Copyright (c) 2018-2026 The rust-random Project Developers
@@ -3254,7 +3221,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: litrs 1.0.1
+Used by: litrs 1.1.0
 ================================================================================
 
 Copyright (c) 2020 Project Developers
@@ -3621,7 +3588,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: zcheapstr 1.3.0
+Used by: zcheapstr 1.4.0
 ================================================================================
 
 Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
@@ -3653,7 +3620,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: anstream 1.0.0, anstyle-parse 1.0.0, anstyle-query 1.1.5, anstyle-wincon 3.0.11, anstyle 1.0.14, clap 4.6.9, clap_builder 4.6.7, clap_derive 4.6.9, clap_lex 1.1.2, colorchoice 1.0.5, is_terminal_polyfill 1.70.2, once_cell_polyfill 1.70.2, toml_datetime 1.1.3+spec-1.1.0, toml_edit 0.25.19+spec-1.1.0, toml_parser 1.1.5+spec-1.1.0
+Used by: anstream 1.0.1, anstyle-parse 1.0.1, anstyle-query 1.1.6, anstyle-wincon 3.0.12, anstyle 1.0.15, clap 4.6.10, clap_builder 4.6.10, clap_derive 4.6.9, clap_lex 1.1.2, colorchoice 1.0.6, is_terminal_polyfill 1.70.2, once_cell_polyfill 1.70.2, toml_datetime 1.1.3+spec-1.1.0, toml_edit 0.25.21+spec-1.1.0, toml_parser 1.1.7+spec-1.1.0
 ================================================================================
 
 Copyright (c) Individual contributors
@@ -3743,7 +3710,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: arrayvec 0.7.8
+Used by: arrayvec 0.7.9
 ================================================================================
 
 Copyright (c) Ulrik Sverdrup "bluss" 2015-2023
@@ -3910,7 +3877,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: zerocopy-derive 0.8.63, zerocopy 0.8.63
+Used by: zerocopy-derive 0.8.66, zerocopy 0.8.66
 ================================================================================
 
 Copyright 2023 The Fuchsia Authors
@@ -4129,7 +4096,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: crc32fast 1.5.5
+Used by: crc32fast 1.5.6
 ================================================================================
 
 MIT License
@@ -4229,7 +4196,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: xcursor 0.3.11
+Used by: xcursor 0.3.12
 ================================================================================
 
 MIT License
@@ -4425,7 +4392,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: accesskit 0.24.1, accesskit_atspi_common 0.18.1, accesskit_consumer 0.35.0, accesskit_consumer 0.36.0, accesskit_consumer 0.38.0, accesskit_macos 0.26.3, accesskit_unix 0.21.1, accesskit_windows 0.32.1, block2 0.5.1, block2 0.6.2, dispatch2 0.3.1, dispatch 0.2.0, dpi 0.1.2, ecolor 0.36.2, eframe 0.36.2, egui-wgpu 0.36.2, egui-winit 0.36.2, egui 0.36.2, emath 0.36.2, epaint 0.36.2, libm 0.2.16, objc-sys 0.3.5, objc2-app-kit 0.2.2, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-services 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.2.2, objc2-foundation 0.3.2, objc2-metal 0.3.2, objc2-quartz-core 0.3.2, objc2 0.5.3, objc2 0.6.5, profiling 1.0.18, type-map 0.5.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.52.0, windows-sys 0.59.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows 0.62.2, windows_x86_64_gnu 0.52.6, windows_x86_64_msvc 0.52.6
+Used by: accesskit 0.24.1, accesskit_atspi_common 0.18.1, accesskit_consumer 0.35.0, accesskit_consumer 0.36.0, accesskit_consumer 0.38.0, accesskit_macos 0.26.3, accesskit_unix 0.21.1, accesskit_windows 0.32.1, block2 0.5.1, block2 0.6.2, dispatch2 0.3.1, dispatch 0.2.0, dpi 0.1.2, ecolor 0.36.2, eframe 0.36.2, egui-wgpu 0.36.2, egui-winit 0.36.2, egui 0.36.2, emath 0.36.2, epaint 0.36.2, libm 0.2.16, objc-sys 0.3.5, objc2-app-kit 0.2.2, objc2-app-kit 0.3.2, objc2-core-foundation 0.3.2, objc2-core-graphics 0.3.2, objc2-core-services 0.3.2, objc2-encode 4.1.0, objc2-foundation 0.2.2, objc2-foundation 0.3.2, objc2-metal 0.3.2, objc2-quartz-core 0.3.2, objc2 0.5.3, objc2 0.6.5, profiling 1.0.18, type-map 0.5.1, windows-collections 0.3.2, windows-core 0.62.2, windows-future 0.3.2, windows-implement 0.60.2, windows-interface 0.59.3, windows-link 0.101.0, windows-link 0.2.1, windows-numerics 0.3.1, windows-registry 0.6.1, windows-result 0.4.1, windows-strings 0.5.1, windows-sys 0.101.0, windows-sys 0.52.0, windows-sys 0.59.0, windows-sys 0.61.2, windows-targets 0.52.6, windows-threading 0.2.1, windows 0.62.2, windows_x86_64_gnu 0.52.6, windows_x86_64_msvc 0.52.6
 ================================================================================
 
 MIT License
@@ -4478,7 +4445,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: zune-core 0.5.3, zune-jpeg 0.5.15
+Used by: zune-core 0.5.4, zune-jpeg 0.5.15
 ================================================================================
 
 MIT License
@@ -4569,7 +4536,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: fdeflate 0.3.7, image-webp 0.2.4, image 0.25.10
+Used by: fdeflate 0.3.7, image-webp 0.2.5, image 0.25.10
 ================================================================================
 
 MIT License
@@ -4653,7 +4620,7 @@ OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: rustc-hash 2.1.3
+Used by: rustc-hash 2.1.4
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -4682,7 +4649,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: adler2 2.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.5.0, async-signal 0.2.14, async-task 4.7.1, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, endi 1.1.1, event-listener-strategy 0.5.4, event-listener 5.4.2, fastrand 2.5.0, futures-lite 2.6.1, itoa 1.0.19, khronos-egl 6.0.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, pin-project-lite 0.2.18, piper 0.2.5, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.6, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_repr 0.1.21, smol_str 0.2.2, syn 2.0.119, syn 3.0.10, thiserror-impl 1.0.69, thiserror-impl 2.0.21, thiserror 1.0.69, thiserror 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, x11-dl 2.21.0, zbus-lockstep-macros 0.5.2, zbus-lockstep 0.5.2, zmij 1.0.23, zvariant_utils 4.2.0
+Used by: adler2 2.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.6.0, async-lock 3.5.0, async-process 2.6.0, async-signal 0.2.15, async-task 4.8.0, async-trait 0.1.92, atomic-waker 1.1.2, blocking 1.7.0, concurrent-queue 2.5.0, displaydoc 0.2.7, endi 1.1.1, event-listener-strategy 0.5.4, event-listener 5.4.2, fastrand 2.5.0, futures-lite 2.7.0, itoa 1.0.19, khronos-egl 6.0.0, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, pin-project-lite 0.2.19, piper 0.2.5, polling 3.12.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.6, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.157, serde_repr 0.1.21, smol_str 0.2.2, syn 2.0.119, syn 3.0.10, thiserror-impl 1.0.69, thiserror-impl 2.0.21, thiserror 1.0.69, thiserror 2.0.21, typed-path 0.13.0, unicode-ident 1.0.27, x11-dl 2.21.0, zbus-lockstep-macros 0.5.2, zbus-lockstep 0.5.2, zmij 1.0.23, zvariant_utils 4.2.0
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -4741,7 +4708,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: allocator-api2 0.2.21
+Used by: allocator-api2 0.2.22
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -4820,7 +4787,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: tracing-core 0.1.36, zip 9.8.1
+Used by: tracing-core 0.1.36, zip 9.9.0
 ================================================================================
 
 The MIT License (MIT)
@@ -4875,7 +4842,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: byteorder-lite 0.1.0, byteorder 1.5.0, memchr 2.8.3
+Used by: byteorder-lite 0.1.0, byteorder 1.5.1, memchr 2.8.4
 ================================================================================
 
 The MIT License (MIT)
@@ -4961,7 +4928,7 @@ SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: webbrowser 1.2.7
+Used by: webbrowser 1.2.8
 ================================================================================
 
 The MIT License (MIT)
@@ -5557,7 +5524,7 @@ ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation a
 
 ================================================================================
 zlib License
-Used by: zlib-rs 0.6.8
+Used by: zlib-rs 0.6.9
 ================================================================================
 
 (C) 2024 Trifecta Tech Foundation 
