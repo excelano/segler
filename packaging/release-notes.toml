@@ -10,17 +10,22 @@
 # Nothing else reads this. The GitHub release, the Debian changelog and the
 # AppStream entry take commit subjects.
 
-version = "0.4.1"
+version = "0.5.0"
 
 [locales."de-de"]
 whats-new = """
-Diese Version überarbeitet die Beschreibung im Store und die Dokumentation \
-und baut Segler mit den aktuellen Versionen der Bibliotheken, die es \
-verwendet.
+Segler liest und bearbeitet jetzt DocLang 0.12, mit viereckigen Rahmen, Flächen und Transkripten ohne Zeitangaben. Jedes Dokument wird nach den Regeln der Version geprüft, die es angibt.
+
+Das Fenster zeigt und bearbeitet jetzt Chinesisch, Japanisch, Koreanisch, Arabisch, Hebräisch, Hindi und weitere Schriften, sofern auf dem Computer eine passende Schriftart installiert ist.
+
+Die Strukturansicht zeigt bei langen Texten ohne Leerzeichen den Anfang statt nur Auslassungspunkten.
 """
 
 [locales."en-us"]
 whats-new = """
-This release revises the store description and the documentation, and \
-builds Segler with the current versions of the libraries it uses.
+Segler now reads and edits DocLang 0.12, with four-cornered boxes, surfaces and transcripts without times. Each document is checked by the rules of the version it declares.
+
+The window now shows and edits Chinese, Japanese, Korean, Arabic, Hebrew, Hindi and other scripts, where the computer has a font for them.
+
+The structure tree shows the beginning of a long text without spaces instead of only an ellipsis.
 """
