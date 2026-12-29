@@ -11,7 +11,8 @@
 use std::collections::HashMap;
 
 use eframe::egui::{
-    self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Vec2,
+    self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions,
+    Vec2,
 };
 use potext::fill;
 use segler_core::doclang::Kind;
@@ -112,18 +113,20 @@ impl PagePane {
                 let painter = ui.painter();
 
                 for b in &page.boxes {
-                    let rect = to_screen(area, b.rect);
+                    let corners = b.corners.map(|c| to_screen(area, c)).to_vec();
                     let color = color_for(b.kind);
                     let is_selected = selected == Some(b.id);
                     if is_selected {
-                        painter.rect_filled(rect, 0.0, color.gamma_multiply(0.18));
+                        painter.add(Shape::convex_polygon(
+                            corners.clone(),
+                            color.gamma_multiply(0.18),
+                            Stroke::NONE,
+                        ));
                     }
-                    painter.rect_stroke(
-                        rect,
-                        0.0,
+                    painter.add(Shape::closed_line(
+                        corners,
                         Stroke::new(if is_selected { 3.0 } else { 1.0 }, color),
-                        StrokeKind::Outside,
-                    );
+                    ));
                 }
 
                 if response.clicked() {
@@ -199,17 +202,10 @@ impl PagePane {
     }
 }
 
-fn to_screen(area: Rect, frac: [f64; 4]) -> Rect {
-    let [x0, y0, x1, y1] = frac;
-    Rect::from_min_max(
-        Pos2::new(
-            area.left() + area.width() * x0 as f32,
-            area.top() + area.height() * y0 as f32,
-        ),
-        Pos2::new(
-            area.left() + area.width() * x1 as f32,
-            area.top() + area.height() * y1 as f32,
-        ),
+fn to_screen(area: Rect, [x, y]: [f64; 2]) -> Pos2 {
+    Pos2::new(
+        area.left() + area.width() * x as f32,
+        area.top() + area.height() * y as f32,
     )
 }
 
@@ -218,12 +214,27 @@ fn to_screen(area: Rect, frac: [f64; 4]) -> Rect {
 fn hit(area: Rect, page: &PageView, pos: Pos2) -> Option<ElementId> {
     page.boxes
         .iter()
-        .filter(|b| to_screen(area, b.rect).contains(pos))
-        .min_by(|a, b| {
-            let area_of = |r: [f64; 4]| (r[2] - r[0]) * (r[3] - r[1]);
-            area_of(a.rect).total_cmp(&area_of(b.rect))
-        })
-        .map(|b| b.id)
+        .map(|b| (b.id, b.corners.map(|c| to_screen(area, c))))
+        .filter(|(_, corners)| contains(corners, pos))
+        .min_by(|(_, a), (_, b)| area_of(a).total_cmp(&area_of(b)))
+        .map(|(id, _)| id)
+}
+
+/// Whether `pos` is on the inner side of every edge of a clockwise
+/// quadrilateral.
+fn contains(corners: &[Pos2; 4], pos: Pos2) -> bool {
+    edges(corners).all(|(a, b)| (b.x - a.x) * (pos.y - a.y) >= (b.y - a.y) * (pos.x - a.x))
+}
+
+fn area_of(corners: &[Pos2; 4]) -> f32 {
+    edges(corners)
+        .map(|(a, b)| a.x * b.y - b.x * a.y)
+        .sum::<f32>()
+        .abs()
+}
+
+fn edges(corners: &[Pos2; 4]) -> impl Iterator<Item = (Pos2, Pos2)> + '_ {
+    (0..4).map(|i| (corners[i], corners[(i + 1) % 4]))
 }
 
 /// One colour per family of element. Selection is shown by stroke weight
@@ -237,5 +248,31 @@ pub fn color_for(kind: Kind) -> Color32 {
         Kind::PageHeader | Kind::PageFooter | Kind::Footnote => Color32::from_rgb(0x64, 0x74, 0x8b),
         Kind::Track => Color32::from_rgb(0x22, 0xc5, 0x5e),
         _ => Color32::from_rgb(0x3b, 0x82, 0xf6),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_click_lands_in_the_smallest_quadrilateral_that_holds_it() {
+        let upright = [
+            Pos2::new(0.0, 0.0),
+            Pos2::new(10.0, 0.0),
+            Pos2::new(10.0, 10.0),
+            Pos2::new(0.0, 10.0),
+        ];
+        let turned = [
+            Pos2::new(5.0, 0.0),
+            Pos2::new(10.0, 5.0),
+            Pos2::new(5.0, 10.0),
+            Pos2::new(0.0, 5.0),
+        ];
+        let corner = Pos2::new(1.0, 1.0);
+        assert!(contains(&upright, corner));
+        assert!(!contains(&turned, corner));
+        assert!(contains(&turned, Pos2::new(5.0, 5.0)));
+        assert!(area_of(&turned) < area_of(&upright));
     }
 }

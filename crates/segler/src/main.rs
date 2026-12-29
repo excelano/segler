@@ -94,6 +94,7 @@ enum Command {
     ///   item PATH N VALUE          move PATH PARENT INDEX
     ///   insert PARENT INDEX KIND   remove PATH
     /// where PATH is as `validate` prints it, e.g. /doclang/text[2].
+    /// `bounds` takes eight values for a quadrilateral, corner by corner.
     /// `item` takes a list's path and an item's position from zero, because
     /// an <ldiv> is a separator and no path addresses an item's text.
     #[command(verbatim_doc_comment)]
@@ -244,7 +245,7 @@ fn page(file: &Path, number: usize) -> Result<(), String> {
     );
     println!("boxes {}", view.boxes.len());
     for b in &view.boxes {
-        let [x0, y0, x1, y1] = b.rect;
+        let [x0, y0, x1, y1] = segler_core::doclang::upright(&b.corners);
         println!(
             "  {:<14} {:.3} {:.3} {:.3} {:.3}",
             b.kind.name(),
@@ -404,6 +405,7 @@ fn print_blocks(blocks: &[Block], depth: usize) {
                     }
                     let time = match &cue.end {
                         Some(end) => format!("{}–{end}", cue.start),
+                        None if cue.start.is_empty() => "–".to_owned(),
                         None => cue.start.clone(),
                     };
                     let mut extras = String::new();
@@ -421,6 +423,7 @@ fn print_blocks(blocks: &[Block], depth: usize) {
                             }
                             None => println!("{pad}    {}", runs_text(&turn.runs)),
                         }
+                        print_blocks(&turn.blocks, depth + 3);
                     }
                 }
             }
@@ -572,13 +575,18 @@ fn parse_edit(session: &Session, line: &str) -> Result<Edit, String> {
             let bounds = if word(2)? == "-" {
                 None
             } else {
-                let mut b = [0u32; 4];
-                for (i, slot) in b.iter_mut().enumerate() {
-                    *slot = word(2 + i)?.parse().map_err(|_| {
-                        format!("{} is not a grid value", word(2 + i).unwrap_or(""))
-                    })?;
+                let values = &words[2..];
+                if !matches!(values.len(), 4 | 8) {
+                    return Err(format!(
+                        "bounds takes 4 grid values, or 8 for a quadrilateral; found {}",
+                        values.len()
+                    ));
                 }
-                Some(b)
+                let values: Result<Vec<i64>, String> = values
+                    .iter()
+                    .map(|v| v.parse().map_err(|_| format!("{v} is not a grid value")))
+                    .collect();
+                Some(values?)
             };
             Edit::SetBounds { id, bounds }
         }
@@ -678,7 +686,7 @@ fn edit_undo_identity(file: &Path) -> Result<Option<String>, String> {
             },
             Edit::SetBounds {
                 id: *id,
-                bounds: Some([1, 2, 3, 4]),
+                bounds: Some(vec![1, 2, 3, 4]),
             },
             Edit::SetAttr {
                 id: *id,
@@ -920,22 +928,18 @@ fn compatibility(dir: &Path) -> Vec<String> {
         let path = schemas.join(version).join(file);
         fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
     };
+    let (earlier, later) = segler_core::SAME_SCHEMA;
     let mut problems = Vec::new();
-    for version in segler_core::COMPATIBLE_VERSIONS {
-        for file in ["doclang.xsd", "doclang.sch"] {
-            match (read(segler_core::SPEC_VERSION, file), read(version, file)) {
-                (Ok(current), Ok(earlier)) => {
-                    if unversioned(&earlier, version)
-                        != unversioned(&current, segler_core::SPEC_VERSION)
-                    {
-                        problems.push(format!(
-                            "{file} of DocLang {version} differs from {}'s in more than its version",
-                            segler_core::SPEC_VERSION
-                        ));
-                    }
+    for file in ["doclang.xsd", "doclang.sch"] {
+        match (read(earlier, file), read(later, file)) {
+            (Ok(a), Ok(b)) => {
+                if unversioned(&a, earlier) != unversioned(&b, later) {
+                    problems.push(format!(
+                        "{file} of DocLang {earlier} differs from {later}'s in more than its version"
+                    ));
                 }
-                (Err(e), _) | (_, Err(e)) => problems.push(e),
             }
+            (Err(e), _) | (_, Err(e)) => problems.push(e),
         }
     }
     problems

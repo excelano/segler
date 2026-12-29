@@ -54,11 +54,11 @@ pub enum Command {
         id: ElementId,
         value: Option<String>,
     },
-    /// Set the head's bounding box as grid values `x_min, y_min, x_max,
-    /// y_max`, or remove it with `None`.
+    /// Set where the element is as grid values, four for an upright box or
+    /// eight for a quadrilateral, or remove it with `None`.
     SetBounds {
         id: ElementId,
-        bounds: Option<[u32; 4]>,
+        bounds: Option<Vec<i64>>,
     },
     /// Change what an element is, keeping everything inside it.
     Rename { id: ElementId, kind: Kind },
@@ -229,8 +229,8 @@ pub struct PageView {
 pub struct BoxView {
     pub id: ElementId,
     pub kind: Kind,
-    /// `[x_min, y_min, x_max, y_max]` as fractions of the page.
-    pub rect: [f64; 4],
+    /// The corners, clockwise, as fractions of the page.
+    pub corners: [[f64; 2]; 4],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -259,9 +259,8 @@ pub struct ElementView {
     pub attrs: Vec<(String, String)>,
     pub label: Option<String>,
     pub layer: String,
-    pub bounds: Option<[u32; 4]>,
-    /// The bounds as fractions of the page.
-    pub rect: Option<[f64; 4]>,
+    /// The grid values of the element's locations, four or eight.
+    pub bounds: Option<Vec<i64>>,
     /// All character data under the element, head included.
     pub text: String,
     /// The character data of the body alone, which is what a text edit
@@ -386,6 +385,11 @@ impl Session {
     /// The markup as it would be saved.
     pub fn markup(&self) -> String {
         self.doc.to_string()
+    }
+
+    /// The rules the document is checked against.
+    pub fn edition(&self) -> crate::validate::Edition {
+        crate::validate::Edition::of(&self.doc)
     }
 
     pub fn recordings(&self) -> &[archive::Recording] {
@@ -620,7 +624,6 @@ impl Session {
     pub fn element(&self, id: ElementId) -> Option<ElementView> {
         let (el, parent, path, index) = locate(&self.doc, id)?;
         let head = doclang::head(el);
-        let resolution = doclang::default_resolution(&self.doc);
         let mut markup = String::new();
         el.write_to(&mut markup);
         let page = self.page_of(id).unwrap_or(1);
@@ -637,10 +640,7 @@ impl Session {
                 .collect(),
             label: head.label.map(str::to_owned),
             layer: head.layer.to_owned(),
-            bounds: head
-                .bounds
-                .map(|b| [b.x_min.value, b.y_min.value, b.x_max.value, b.y_max.value]),
-            rect: head.bounds.map(|b| b.fractions(resolution)),
+            bounds: head.bounds.map(|b| b.values()),
             text: el.text(),
             body_text: whitespace::read(&el.children()[head.body.clone()]),
             editable_text: doclang::kind(el).is_some_and(carries_text),
@@ -1708,11 +1708,11 @@ fn collect_views(
         return;
     }
     let head = doclang::head(el);
-    if let Some(b) = head.bounds {
+    if let Some(b) = &head.bounds {
         boxes.push(BoxView {
             id: el.id(),
             kind,
-            rect: b.fractions(resolution),
+            corners: b.corners(resolution),
         });
     }
     let detail = match kind {
@@ -1805,7 +1805,7 @@ mod tests {
         let p1 = s.page(1).unwrap();
         assert_eq!(p1.boxes.len(), 1);
         assert_eq!(
-            p1.boxes[0].rect,
+            doclang::upright(&p1.boxes[0].corners),
             [10.0 / 512.0, 20.0 / 512.0, 30.0 / 512.0, 40.0 / 512.0]
         );
         let kinds: Vec<Kind> = p1.rows.iter().map(|r| r.kind).collect();
@@ -1851,7 +1851,7 @@ mod tests {
             },
             Command::SetBounds {
                 id: text,
-                bounds: Some([1, 2, 3, 4]),
+                bounds: Some(vec![1, 2, 3, 4]),
             },
             Command::SetBounds {
                 id: heading,
@@ -1901,7 +1901,7 @@ mod tests {
         })
         .unwrap();
         let view = s.element(heading).unwrap();
-        assert_eq!(view.bounds, Some([10, 20, 30, 40]));
+        assert_eq!(view.bounds, Some(vec![10, 20, 30, 40]));
         assert_eq!(view.text.trim(), "Revised");
         assert!(
             view.markup.ends_with("\n    Revised\n  </heading>"),
@@ -1931,7 +1931,7 @@ mod tests {
         let text = id_at(&s, "/doclang/text[1]");
         s.apply(Command::SetBounds {
             id: text,
-            bounds: Some([1, 2, 3, 4]),
+            bounds: Some(vec![1, 2, 3, 4]),
         })
         .unwrap();
         s.apply(Command::SetText {
@@ -2336,7 +2336,7 @@ mod tests {
         let text = id_at(&s, "/doclang/text[1]");
         s.apply(Command::SetBounds {
             id: text,
-            bounds: Some([1, 2, 3, 4]),
+            bounds: Some(vec![1, 2, 3, 4]),
         })
         .unwrap();
         s.apply(Command::SetLayer {

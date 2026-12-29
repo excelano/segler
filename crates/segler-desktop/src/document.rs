@@ -395,8 +395,9 @@ impl Cx<'_> {
                     if let Some(src) = cover {
                         self.thumbnail(ui, src);
                     }
+                    let timed = cues.iter().any(|cue| !cue.start.is_empty());
                     for (n, cue) in cues.iter().enumerate() {
-                        self.cue(ui, *id, n, cue);
+                        self.cue(ui, *id, n, cue, timed);
                     }
                 });
                 self.select_on_click(ui, &response, *id);
@@ -674,7 +675,7 @@ impl Cx<'_> {
         ui.add_space(pad);
     }
 
-    fn cue(&mut self, ui: &mut egui::Ui, track: ElementId, n: usize, cue: &Cue) {
+    fn cue(&mut self, ui: &mut egui::Ui, track: ElementId, n: usize, cue: &Cue, timed: bool) {
         if let Some((chapter, runs)) = &cue.chapter {
             ui.add_space(6.0);
             let chapter = *chapter;
@@ -695,9 +696,11 @@ impl Cx<'_> {
                 None => cue.start.clone(),
             };
             let target = Target::Times(track, n);
-            ui.allocate_ui(Vec2::new(110.0, 18.0), |ui| {
-                ui.set_width(110.0);
-                if self.editing.as_ref().is_some_and(|e| e.target == target) {
+            let editing = self.editing.as_ref().is_some_and(|e| e.target == target);
+            let width = if timed || editing { 110.0 } else { 16.0 };
+            ui.allocate_ui(Vec2::new(width, 18.0), |ui| {
+                ui.set_width(width);
+                if editing {
                     self.editor(ui, FontId::monospace(13.0), move |text| {
                         Command::SetCueTimes {
                             id: track,
@@ -707,8 +710,10 @@ impl Cx<'_> {
                     });
                     return;
                 }
+                // A cue without a time shows a dash, so that one can be given.
+                let shown = if time.is_empty() { "–" } else { &time };
                 let label = ui.add(
-                    egui::Label::new(egui::RichText::new(&time).monospace().weak())
+                    egui::Label::new(egui::RichText::new(shown).monospace().weak())
                         .sense(Sense::click()),
                 );
                 if label.clicked() {
@@ -752,25 +757,30 @@ impl Cx<'_> {
                             ui.label(": ");
                         }
                         ui.vertical(|ui| {
-                            self.editable_runs(
-                                ui,
-                                Target::Turn(track, n, k),
-                                TextTarget::Turn {
-                                    id: track,
-                                    cue: n,
-                                    turn: k,
-                                },
-                                cue.bdiv,
-                                &turn.runs,
-                                FontId::proportional(15.0),
-                                Style::default(),
-                                move |text| Command::SetTurnText {
-                                    id: track,
-                                    cue: n,
-                                    turn: k,
-                                    text,
-                                },
-                            );
+                            if !turn.runs.is_empty() || turn.blocks.is_empty() {
+                                self.editable_runs(
+                                    ui,
+                                    Target::Turn(track, n, k),
+                                    TextTarget::Turn {
+                                        id: track,
+                                        cue: n,
+                                        turn: k,
+                                    },
+                                    cue.bdiv,
+                                    &turn.runs,
+                                    FontId::proportional(15.0),
+                                    Style::default(),
+                                    move |text| Command::SetTurnText {
+                                        id: track,
+                                        cue: n,
+                                        turn: k,
+                                        text,
+                                    },
+                                );
+                            }
+                            for b in &turn.blocks {
+                                self.block(ui, b);
+                            }
                         });
                     });
                 }

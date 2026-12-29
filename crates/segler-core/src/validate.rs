@@ -8,10 +8,12 @@
 //! nineteen patterns ported one to one, each finding carrying the pattern's
 //! id so that it can be read next to the toolkit's own output.
 //!
-//! Both layers are the current specification version's, [`crate::SPEC_VERSION`],
-//! and a spec bump is a diff here against a diff in `doclang.xsd` and
-//! `doclang.sch`. A document declaring another version, or none, is checked
-//! against this one and carries a [`Layer::Version`] warning saying so.
+//! A document is checked against the version it declares, as the toolkit
+//! checks it, where that is [`crate::SPEC_VERSION`] or one of
+//! [`crate::EARLIER_VERSIONS`]; what changed between them is asked of
+//! [`Edition`]. One that declares another version, or none, is checked against
+//! the newest and gets a [`Layer::Version`] warning saying so. A spec bump is a
+//! diff here against a diff in `doclang.xsd` and `doclang.sch`.
 //! Agreement with the toolkit is measured by `segler corpus --toolkit`, never
 //! assumed.
 //!
@@ -83,10 +85,33 @@ impl Finding {
 /// [`Finding::is_defect`] finding is a valid document.
 pub fn validate(doc: &Document) -> Vec<Finding> {
     let mut findings = Vec::new();
+    let edition = Edition::of(doc);
     version_check(doc, &mut findings);
-    schema::check(doc, &mut findings);
-    rules::check(doc, &mut findings);
+    schema::check(doc, edition, &mut findings);
+    rules::check(doc, edition, &mut findings);
     findings
+}
+
+/// A set of rules, by the version that brought it in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Edition {
+    /// 0.9 and 0.10, whose schemas are the same.
+    V0_10,
+    /// Cue times are optional and a turn may hold semantic elements.
+    V0_11,
+    /// Quadrilaterals, locations off the page, and `surface`.
+    V0_12,
+}
+
+impl Edition {
+    /// The rules `doc` is checked against.
+    pub fn of(doc: &Document) -> Edition {
+        match doclang::version(doc) {
+            Some("0.9" | "0.10") => Edition::V0_10,
+            Some("0.11") => Edition::V0_11,
+            _ => Edition::V0_12,
+        }
+    }
 }
 
 pub fn archive(doc: &Document, package: &crate::archive::Package) -> Vec<Finding> {
@@ -363,15 +388,14 @@ fn declared_minor(doc: &Document) -> Option<(u64, u64)> {
 }
 
 /// The spec's conformance clause: an instance with no version is checked
-/// against the latest version the validator supports, with a warning. One
-/// that declares another version is checked against this one too, since
-/// before 1.0 Segler carries one rule set.
+/// against the latest version the validator supports, with a warning. So is
+/// one that declares a version there are no rules for here.
 fn version_check(doc: &Document, out: &mut Vec<Finding>) {
     if kind(&doc.root) != Some(Kind::Doclang) {
         return;
     }
     let (rule, message) = match doclang::version(doc) {
-        Some(v) if v == crate::SPEC_VERSION || crate::COMPATIBLE_VERSIONS.contains(&v) => return,
+        Some(v) if v == crate::SPEC_VERSION || crate::EARLIER_VERSIONS.contains(&v) => return,
         Some(v) => (
             "other",
             format!(
@@ -475,6 +499,7 @@ fn is_top_level(k: Kind) -> bool {
             | Kind::Footnote
             | Kind::List
             | Kind::Group
+            | Kind::Surface
             | Kind::FieldRegion
             | Kind::FieldHeading
             | Kind::FieldItem
@@ -492,7 +517,8 @@ fn is_time_part(k: Kind) -> bool {
     matches!(k, Kind::Hours | Kind::Minutes | Kind::Seconds | Kind::Msecs)
 }
 
-/// `transcript_content`: what a track cue block holds after its media.
+/// `transcript_content`: what a track cue block holds after its media before
+/// 0.11, where a turn became a virtual text or semantic elements.
 fn is_transcript(k: Kind) -> bool {
     k == Kind::Content || k == Kind::Voice || is_headless_txt(k)
 }
@@ -598,8 +624,8 @@ mod schema {
         Divider,
         /// `src? vtc*`: `cover`, `frame`, `audio`.
         Media,
-        /// `cover? (bdiv timestamp timestamp? chapter? frame? audio?
-        /// transcript*)*`: `track`.
+        /// `cover? (bdiv (timestamp timestamp?)? chapter? frame? audio?
+        /// transcript)*`: `track`.
         Track,
     }
 
@@ -646,7 +672,7 @@ mod schema {
                 true,
                 Body::Choice(|c| c == Content || is_headless_txt(c) || is_top_level(c)),
             ),
-            Group => m(false, true, Body::Choice(is_top_level)),
+            Group | Surface => m(false, true, Body::Choice(is_top_level)),
             List => m(true, true, Body::Items),
             Table | Index => m(true, true, Body::Cells),
             Tabular => m(true, false, Body::Cells),
@@ -660,6 +686,7 @@ mod schema {
     /// The attributes an element declares, with their value constraint.
     enum Attr {
         Enum(&'static [&'static str]),
+        Integer,
         NonNegative,
         Positive,
         /// An integer from the first bound to the second, both included.
@@ -669,7 +696,7 @@ mod schema {
         Any,
     }
 
-    fn attributes(k: Kind) -> &'static [(&'static str, bool, Attr)] {
+    fn attributes(k: Kind, edition: Edition) -> &'static [(&'static str, bool, Attr)] {
         use Attr::*;
         use Kind::*;
         match k {
@@ -683,6 +710,9 @@ mod schema {
             Label => &[("value", false, Any)],
             Thread | Xref => &[("thread_id", true, Positive)],
             Href | Src => &[("uri", true, Any)],
+            Location if edition >= Edition::V0_12 => {
+                &[("value", true, Integer), ("resolution", false, Positive)]
+            }
             Location => &[
                 ("value", true, NonNegative),
                 ("resolution", false, Positive),
@@ -713,7 +743,7 @@ mod schema {
         s.parse::<i128>().ok()
     }
 
-    pub(super) fn check(doc: &Document, out: &mut Vec<Finding>) {
+    pub(super) fn check(doc: &Document, edition: Edition, out: &mut Vec<Finding>) {
         let mut push = |el: &Element, path: &str, message: String| {
             out.push(Finding {
                 layer: Layer::Schema,
@@ -750,8 +780,15 @@ mod schema {
             let Some(k) = kind(v.el) else {
                 return;
             };
-            check_attributes(v.el, k, v.path, &mut push);
-            check_content(v.el, k, v.path, &mut push);
+            if k == Kind::Surface && edition < Edition::V0_12 {
+                push(
+                    v.el,
+                    v.path,
+                    "<surface> is not a DocLang element before 0.12".to_owned(),
+                );
+            }
+            check_attributes(v.el, k, v.path, edition, &mut push);
+            check_content(v.el, k, v.path, edition, &mut push);
         });
     }
 
@@ -759,9 +796,10 @@ mod schema {
         el: &Element,
         k: Kind,
         path: &str,
+        edition: Edition,
         push: &mut impl FnMut(&Element, &str, String),
     ) {
-        let declared = attributes(k);
+        let declared = attributes(k, edition);
         for a in el.attrs() {
             if a.name == "xmlns" || a.name.starts_with("xmlns:") || a.name.starts_with("xml:") {
                 continue;
@@ -776,6 +814,7 @@ mod schema {
                     let ok = match constraint {
                         Attr::Any => true,
                         Attr::Enum(values) => values.contains(&a.value.as_str()),
+                        Attr::Integer => is_integer(&a.value).is_some(),
                         Attr::NonNegative => is_integer(&a.value).is_some_and(|n| n >= 0),
                         Attr::Positive => is_integer(&a.value).is_some_and(|n| n > 0),
                         Attr::Range(lo, hi) => {
@@ -786,6 +825,7 @@ mod schema {
                     if !ok {
                         let expected = match constraint {
                             Attr::Enum(values) => format!("one of {}", values.join(", ")),
+                            Attr::Integer => "an integer".to_owned(),
                             Attr::NonNegative => "a non-negative integer".to_owned(),
                             Attr::Positive => "a positive integer".to_owned(),
                             Attr::Range(lo, hi) => format!("an integer from {lo} to {hi}"),
@@ -816,6 +856,7 @@ mod schema {
         el: &Element,
         k: Kind,
         path: &str,
+        edition: Edition,
         push: &mut impl FnMut(&Element, &str, String),
     ) {
         let model = model(k);
@@ -837,7 +878,7 @@ mod schema {
         let children = elements(el);
         let mut i = 0;
         if model.head {
-            i = match_head(el, &children, 0, path, push);
+            i = match_head(el, &children, 0, path, edition, push);
         }
 
         match model.body {
@@ -902,7 +943,7 @@ mod schema {
                 while j < children.len() {
                     let (_, c) = children[j];
                     if kind(c) == Some(Kind::Ldiv) {
-                        j = match_head(el, &children, j + 1, path, push);
+                        j = match_head(el, &children, j + 1, path, edition, push);
                         continue;
                     }
                     reject_unless(el, c, path, is_vtc, push);
@@ -923,7 +964,7 @@ mod schema {
                 while j < children.len() {
                     let (_, c) = children[j];
                     if kind(c).is_some_and(is_table_sep) {
-                        j = match_head(el, &children, j + 1, path, push);
+                        j = match_head(el, &children, j + 1, path, edition, push);
                         continue;
                     }
                     reject_unless(el, c, path, is_vtc, push);
@@ -978,18 +1019,20 @@ mod schema {
                     }
                 }
             }
-            Body::Track => check_track(el, &children, i, path, push),
+            Body::Track => check_track(el, &children, i, path, edition, push),
         }
     }
 
-    /// `cover?` then cue blocks, each `bdiv timestamp timestamp? chapter?
-    /// frame? audio? transcript*`. A cue block that goes wrong is reported
-    /// once and skipped to the next `bdiv`.
+    /// `cover?` then cue blocks, each `bdiv (timestamp timestamp?)? chapter?
+    /// frame? audio? transcript`; before 0.11 the first timestamp is
+    /// required. A cue block that goes wrong is reported once and skipped to
+    /// the next `bdiv`.
     fn check_track(
         el: &Element,
         children: &[(usize, &Element)],
         start: usize,
         path: &str,
+        edition: Edition,
         push: &mut impl FnMut(&Element, &str, String),
     ) {
         let at = |j: usize| children.get(j).and_then(|(_, c)| kind(c));
@@ -1009,7 +1052,9 @@ mod schema {
                 continue;
             }
             j += 1;
+            let timed = edition < Edition::V0_11 || at(j).is_some_and(is_time_part);
             match timestamp(children, j) {
+                _ if !timed => {}
                 Ok(next) => j = next,
                 Err(found) => {
                     push(el, path, format!("a cue block's start timestamp is hours? minutes? seconds msecs?; found {found}"));
@@ -1032,9 +1077,17 @@ mod schema {
                     j += 1;
                 }
             }
+            let turns = edition >= Edition::V0_11;
+            if turns {
+                j = match_head(el, children, j, path, edition, push);
+            }
             while j < children.len() && at(j) != Some(Kind::Bdiv) {
                 let (_, c) = children[j];
                 match kind(c) {
+                    Some(Kind::Voice) if turns => {
+                        j = match_head(el, children, j + 1, path, edition, push);
+                        continue;
+                    }
                     Some(k)
                         if is_time_part(k)
                             || matches!(
@@ -1048,6 +1101,7 @@ mod schema {
                             format!("<{}> is out of order in a cue block of <track>", c.name()),
                         )
                     }
+                    _ if turns => reject_unless(el, c, path, is_vtc, push),
                     _ => reject_unless(el, c, path, is_transcript, push),
                 }
                 j += 1;
@@ -1091,6 +1145,7 @@ mod schema {
         children: &[(usize, &Element)],
         start: usize,
         path: &str,
+        edition: Edition,
         push: &mut impl FnMut(&Element, &str, String),
     ) -> usize {
         // Positions in the head sequence; a kind may only appear at or after
@@ -1138,12 +1193,19 @@ mod schema {
             }
             i += 1;
         }
-        if locations != 0 && locations != 4 {
+        // From 0.12 the XSD admits four to eight, and the `location-block`
+        // rule refuses what lies between.
+        let (most, expected) = if edition >= Edition::V0_12 {
+            (8, "four, or eight for a quadrilateral")
+        } else {
+            (4, "exactly four")
+        };
+        if locations != 0 && !(4..=most).contains(&locations) {
             push(
                 parent,
                 path,
                 format!(
-                    "<{}> has {locations} <location> elements; a location block is exactly four",
+                    "<{}> has {locations} <location> elements; a location block is {expected}",
                     parent.name()
                 ),
             );
@@ -1189,7 +1251,7 @@ mod schema {
 mod rules {
     use super::*;
 
-    pub(super) fn check(doc: &Document, out: &mut Vec<Finding>) {
+    pub(super) fn check(doc: &Document, edition: Edition, out: &mut Vec<Finding>) {
         if kind(&doc.root) != Some(Kind::Doclang) {
             return;
         }
@@ -1255,13 +1317,17 @@ mod rules {
                     let cue = &children[n + 1..end];
                     let node_end = cue_node_end(v.el, &children, end);
                     let first = cue.first().map(|(i, c)| (*i, *c));
+                    let timed = first.is_some_and(|(_, c)| {
+                        matches!(kind(c), Some(Kind::Hours | Kind::Minutes | Kind::Seconds))
+                    });
                     if let Some((_, c)) = first {
-                        if !matches!(kind(c), Some(Kind::Hours | Kind::Minutes | Kind::Seconds)) {
+                        if !timed && edition < Edition::V0_11 {
                             push("track-cue-block", format!("A track cue block must begin with a start timestamp: its first element must be hours, minutes or seconds; found {}", c.name()));
                         }
                     }
                     let text_end = first.map_or(node_end, |(i, _)| i);
-                    if let Some(text) = text_in(&v.el.children()[children[n].0 + 1..text_end]) {
+                    let before = text_in(&v.el.children()[children[n].0 + 1..text_end]);
+                    if let Some(text) = before.filter(|_| timed || edition < Edition::V0_11) {
                         push("track-cue-block", format!("A track cue block must not contain non-whitespace text before its start timestamp; found {text:?}"));
                     }
 
@@ -1278,11 +1344,16 @@ mod rules {
                             push("track-cue-block-timestamp-order", format!("A track cue block end timestamp must not be earlier than its start timestamp; found start={start}ms, end={finish}ms"));
                         }
                     }
-                    if cue.iter().any(|(_, c)| kind(c) == Some(Kind::Audio)) && seconds.len() != 2 {
+                    let open = if edition < Edition::V0_11 {
+                        seconds.len() != 2
+                    } else {
+                        seconds.len() == 1
+                    };
+                    if open && cue.iter().any(|(_, c)| kind(c) == Some(Kind::Audio)) {
                         push("track-audio-requires-end", "A track cue block with an audio clip must carry an end time; the clip spans the cue block's interval [start, end]".to_owned());
                     }
 
-                    if b > 0 {
+                    if b > 0 && edition < Edition::V0_11 {
                         let start = millis(&children, seconds_after(&children, n));
                         let previous = millis(&children, seconds_after(&children, bdivs[b - 1]));
                         if !matches!(
@@ -1302,12 +1373,30 @@ mod rules {
                     millis(&children, bdiv.and_then(|b| seconds_after(&children, b)))
                 };
                 let chapters: Vec<usize> = (0..children.len())
+                    .filter(|_| edition < Edition::V0_11)
                     .filter(|&j| kind(children[j].1) == Some(Kind::Chapter))
                     .collect();
                 for pair in chapters.windows(2) {
                     let (previous, start) = (block_start(pair[0]), block_start(pair[1]));
                     if start.partial_cmp(&previous) != Some(Ordering::Greater) {
                         push("track-chapter-strictly-increasing", format!("Each chapter must begin strictly later than the previous chapter; two chapters cannot mark the same instant; found this chapter start={start}ms, previous chapter start={previous}ms"));
+                    }
+                }
+            }
+
+            // track-virtual-text-element-head
+            if k == Kind::Track && edition >= Edition::V0_11 {
+                let opens = |c: &Element| matches!(kind(c), Some(Kind::Bdiv | Kind::Voice));
+                for (n, (start, c)) in children.iter().enumerate() {
+                    if !opens(c) {
+                        continue;
+                    }
+                    let end = children[n + 1..]
+                        .iter()
+                        .find(|(_, d)| opens(d))
+                        .map_or(v.el.children().len(), |(i, _)| *i);
+                    if let Some(text) = text_before_head(&v.el.children()[start + 1..end]) {
+                        push("track-virtual-text-element-head", format!("in transcript turns (virtual text), property elements in the element head must appear before any non-whitespace text content; found text before element head: {text:?}"));
                     }
                 }
             }
@@ -1366,6 +1455,7 @@ mod rules {
                     | Kind::Table
                     | Kind::Index
                     | Kind::Group
+                    | Kind::Surface
                     | Kind::Voice
                     | Kind::Chapter
                     | Kind::Cover
@@ -1425,7 +1515,7 @@ mod rules {
             }
 
             // location-value-range
-            if k == Kind::Location {
+            if k == Kind::Location && edition < Edition::V0_12 {
                 let siblings = v.parent.map(elements).unwrap_or_default();
                 let index = siblings
                     .iter()
@@ -1445,8 +1535,41 @@ mod rules {
                 }
             }
 
+            // location-block
+            if edition >= Edition::V0_12 {
+                let is_location = |c: &Element| kind(c) == Some(Kind::Location);
+                for block in children.chunk_by(|a, b| is_location(a.1) == is_location(b.1)) {
+                    if !is_location(block[0].1) {
+                        continue;
+                    }
+                    let at = |i: usize| {
+                        let default = if i % 2 == 0 { width } else { height };
+                        let resolution = block[i].1.attr("resolution").map_or(default, number);
+                        number(block[i].1.attr("value").unwrap_or("")) / resolution
+                    };
+                    match block.len() {
+                        4 => {
+                            if !(at(0) <= at(2) && at(1) <= at(3)) {
+                                push("location-block", "a location block of 4 must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm, where *_norm is each coordinate normalized by its effective resolution".to_owned());
+                            }
+                        }
+                        8 => {
+                            let corner = |c: usize| (at(2 * (c % 4)), at(2 * (c % 4) + 1));
+                            let turns_right = |a: usize| {
+                                let (p, q, r) = (corner(a), corner(a + 1), corner(a + 2));
+                                (q.0 - p.0) * (r.1 - q.1) - (q.1 - p.1) * (r.0 - q.0) > 0.0
+                            };
+                            if !(0..4).all(turns_right) {
+                                push("location-block", "a location block of 8 must describe a strictly convex quadrilateral with its corners in clockwise order, whereby each coordinate is normalized by its effective resolution".to_owned());
+                            }
+                        }
+                        n => push("location-block", format!("a location block must consist of either 4 or 8 consecutive location elements; found {n}")),
+                    }
+                }
+            }
+
             // location-block-order
-            if has(Kind::Location) {
+            if has(Kind::Location) && edition < Edition::V0_12 {
                 let locs: Vec<&Element> = children
                     .iter()
                     .filter(|(_, c)| kind(c) == Some(Kind::Location))
@@ -1722,6 +1845,93 @@ mod rules {
 mod tests {
     use super::*;
 
+    /// What 0.11 and 0.12 changed, each document under the version before the
+    /// change and under the one that made it.
+    #[test]
+    fn a_document_is_checked_by_the_rules_of_the_version_it_declares() {
+        let at = |values: &str| {
+            let locations: String = values
+                .split(' ')
+                .map(|v| format!("<location value=\"{v}\"/>"))
+                .collect();
+            format!("<text>{locations}a</text>")
+        };
+        let xsd = (Layer::Schema, "xsd");
+        let rule = |id| (Layer::Rules, id);
+        let untimed = "<track><bdiv/><voice>user</voice>Hi<bdiv/><voice>x</voice><text>a</text><formula>b</formula></track>";
+        let backwards =
+            "<track><bdiv/><seconds value=\"5\"/>a<bdiv/><seconds value=\"1\"/>b</track>";
+        let clip = "<track><bdiv/><audio/>a</track>";
+        let surface = "<surface><text>a</text></surface>";
+        type Cases<'a> = Vec<(&'a str, String, Vec<(Layer, &'static str)>)>;
+        let cases: Cases = vec![
+            (
+                "0.10",
+                untimed.into(),
+                vec![
+                    xsd,
+                    xsd,
+                    rule("track-cue-block"),
+                    rule("track-cue-block"),
+                    rule("track-cue-block-sequence"),
+                ],
+            ),
+            ("0.11", untimed.into(), vec![]),
+            (
+                "0.10",
+                backwards.into(),
+                vec![rule("track-cue-block-sequence")],
+            ),
+            ("0.11", backwards.into(), vec![]),
+            ("0.11", clip.into(), vec![]),
+            (
+                "0.11",
+                "<track><bdiv/><seconds value=\"1\"/><audio/>a</track>".into(),
+                vec![rule("track-audio-requires-end")],
+            ),
+            (
+                "0.11",
+                "<track><bdiv/><voice/>a<label value=\"x\"/></track>".into(),
+                vec![rule("track-virtual-text-element-head")],
+            ),
+            ("0.11", surface.into(), vec![xsd]),
+            ("0.12", surface.into(), vec![]),
+            ("0.12", "<surface>a</surface>".into(), vec![xsd]),
+            (
+                "0.11",
+                at("-5 2 600 4"),
+                vec![
+                    xsd,
+                    rule("location-value-range"),
+                    rule("location-value-range"),
+                ],
+            ),
+            ("0.12", at("-5 2 600 4"), vec![]),
+            ("0.12", at("5 2 3 4"), vec![rule("location-block")]),
+            ("0.12", at("1 2 3 4 5 6"), vec![rule("location-block")]),
+            (
+                "0.12",
+                at("1 2 3 4 5 6 7 8 9"),
+                vec![xsd, rule("location-block")],
+            ),
+            ("0.12", at("10 0 20 10 10 20 0 10"), vec![]),
+            (
+                "0.12",
+                at("10 0 0 10 10 20 20 10"),
+                vec![rule("location-block")],
+            ),
+            (
+                "0.12",
+                at("0 0 10 10 10 0 0 10"),
+                vec![rule("location-block")],
+            ),
+        ];
+        for (version, body, expected) in cases {
+            let src = format!("<doclang version=\"{version}\">{body}</doclang>");
+            assert_eq!(findings(&src), expected, "{src}");
+        }
+    }
+
     /// The defects in `src`; the version warning is tested on its own.
     fn findings(src: &str) -> Vec<(Layer, &'static str)> {
         validate(&Document::parse(src).unwrap())
@@ -1739,11 +1949,11 @@ mod tests {
         ("<doclang><text color=\"red\">a</text></doclang>", &[("xsd", "/doclang/text[1]", "<text> does not take a color attribute")]),
         ("<doclang><table><fcel/>a<layer value=\"body\"/><nl/></table></doclang>", &[("table-virtual-text-element-head", "/doclang/table[1]", "in table and index cells (virtual text), property elements in the element head must appear before any non-whitespace text content; found text before element head: \"a\"")]),
         ("<doclang><table><text>a</text></table></doclang>", &[("xsd", "/doclang/table[1]", "a cell begins with an OTSL token; found <text>"), ("table-structure", "/doclang/table[1]", "table and index must have a cell-starting token as first element after the optional element head; found text")]),
-        ("<doclang><track><bdiv/><seconds value=\"1\"/><minutes value=\"2\"/><chapter>x</chapter></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block's end timestamp is hours? minutes? seconds msecs?; found <chapter>")]),
-        ("<doclang><track><text>a</text><bdiv/><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block begins with <bdiv>; found <text>"), ("track-structure", "/doclang/track[1]", "Track must have bdiv (optionally preceded by a single cover) as first element after the optional element head; found text")]),
-        ("<doclang><track><bdiv/><minutes value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block's start timestamp is hours? minutes? seconds msecs?; found nothing")]),
+        ("<doclang version=\"0.10\"><track><bdiv/><seconds value=\"1\"/><minutes value=\"2\"/><chapter>x</chapter></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block's end timestamp is hours? minutes? seconds msecs?; found <chapter>")]),
+        ("<doclang version=\"0.10\"><track><text>a</text><bdiv/><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block begins with <bdiv>; found <text>"), ("track-structure", "/doclang/track[1]", "Track must have bdiv (optionally preceded by a single cover) as first element after the optional element head; found text")]),
+        ("<doclang version=\"0.10\"><track><bdiv/><minutes value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]", "a cue block's start timestamp is hours? minutes? seconds msecs?; found nothing")]),
         ("<doclang><list><ldiv><text>a</text></ldiv>a</list></doclang>", &[("xsd", "/doclang/list[1]/ldiv[1]", "<ldiv> may hold one <marker> and nothing else; found <text>")]),
-        ("<doclang><track><bdiv><text>a</text></bdiv><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]/bdiv[1]", "<bdiv> is an empty element; <text> is not allowed inside it")]),
+        ("<doclang version=\"0.10\"><track><bdiv><text>a</text></bdiv><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]/bdiv[1]", "<bdiv> is an empty element; <text> is not allowed inside it")]),
         ("<doclang><text><layer value=\"middle\"/>a</text></doclang>", &[("xsd", "/doclang/text[1]/layer[1]", "value=\"middle\" on <layer> is not one of body, background, furniture")]),
         ("<doclang><field_item><key>k</key></field_item></doclang>", &[("field-structure-placement", "/doclang/field_item[1]", "field_heading and field_item must be descendants of field_region")]),
         ("<doclang><text>a</text><head/></doclang>", &[("xsd", "/doclang", "<head> must be the first child of <doclang>")]),
@@ -1751,22 +1961,22 @@ mod tests {
         ("<doclang><text>a<layer value=\"body\"/></text></doclang>", &[("element-head-placement", "/doclang/text[1]", "property elements in the element head must appear before any non-whitespace text content; found text before element head: \"a\"")]),
         ("<doclang><list><text>a</text></list></doclang>", &[("xsd", "/doclang/list[1]", "a list item begins with <ldiv>; found <text>"), ("list-structure", "/doclang/list[1]", "list must have ldiv as first element after the optional element head; found text")]),
         ("<doclang><key>k</key></doclang>", &[("field-structure-placement", "/doclang/key[1]", "key and value must be descendants of field_item")]),
-        ("<doclang><text><location value=\"600\"/><location value=\"2\"/><location value=\"3\"/><location value=\"4\"/>a</text></doclang>", &[("location-block-order", "/doclang/text[1]", "location block must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm, where *_norm is each coordinate normalized by its effective resolution"), ("location-value-range", "/doclang/text[1]/location[1]", "location value must satisfy 0 <= value < axis_limit; found value=600, axis_limit=512, axis=x, location-index=1")]),
-        ("<doclang><track><cover><text>a</text><src uri=\"a.png\"/></cover><bdiv/><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]/cover[1]", "<src> must come first in the body of <cover>")]),
+        ("<doclang version=\"0.10\"><text><location value=\"600\"/><location value=\"2\"/><location value=\"3\"/><location value=\"4\"/>a</text></doclang>", &[("location-block-order", "/doclang/text[1]", "location block must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm, where *_norm is each coordinate normalized by its effective resolution"), ("location-value-range", "/doclang/text[1]/location[1]", "location value must satisfy 0 <= value < axis_limit; found value=600, axis_limit=512, axis=x, location-index=1")]),
+        ("<doclang version=\"0.10\"><track><cover><text>a</text><src uri=\"a.png\"/></cover><bdiv/><seconds value=\"1\"/></track></doclang>", &[("xsd", "/doclang/track[1]/cover[1]", "<src> must come first in the body of <cover>")]),
         ("<doclang version=\"1\"/>", &[("xsd", "/doclang", "version=\"1\" on <doclang> is not a MAJOR.MINOR version")]),
-        ("<doclang><text><location value=\"-1\"/><location value=\"2\"/><location value=\"3\"/><location value=\"4\"/>a</text></doclang>", &[("xsd", "/doclang/text[1]/location[1]", "value=\"-1\" on <location> is not a non-negative integer"), ("location-value-range", "/doclang/text[1]/location[1]", "location value must satisfy 0 <= value < axis_limit; found value=-1, axis_limit=512, axis=x, location-index=1")]),
+        ("<doclang version=\"0.10\"><text><location value=\"-1\"/><location value=\"2\"/><location value=\"3\"/><location value=\"4\"/>a</text></doclang>", &[("xsd", "/doclang/text[1]/location[1]", "value=\"-1\" on <location> is not a non-negative integer"), ("location-value-range", "/doclang/text[1]/location[1]", "location value must satisfy 0 <= value < axis_limit; found value=-1, axis_limit=512, axis=x, location-index=1")]),
         ("<doclang>stray</doclang>", &[("xsd", "/doclang", "<doclang> does not allow text content (\"stray\")")]),
         ("<doclang xmlns=\"urn:other\"><text>a</text></doclang>", &[("xsd", "/doclang", "root element is in namespace \"urn:other\", not https://www.doclang.ai/ns/v0")]),
         ("<doclang><picture><text>a</text><src uri=\"a.png\"/></picture></doclang>", &[("xsd", "/doclang/picture[1]", "<src> must come first in the picture body"), ("picture-body", "/doclang/picture[1]", "element src must be the first element of the picture body when present")]),
         ("<doclang><picture class=\"chart\"><text>a</text><tabular><fcel/>1<nl/></tabular></picture></doclang>", &[("xsd", "/doclang/picture[1]", "<tabular> must directly follow <src>, or come first without one"), ("picture-body", "/doclang/picture[1]", "element tabular must immediately follow src when src is present, otherwise it may be the first body element")]),
         ("<doclang><picture><tabular><fcel/>1<nl/></tabular></picture></doclang>", &[("picture-body", "/doclang/picture[1]", "element tabular is only allowed in picture with class=\"chart\"")]),
-        ("<doclang><track><bdiv/><seconds value=\"60\"/></track></doclang>", &[("xsd", "/doclang/track[1]/seconds[1]", "value=\"60\" on <seconds> is not an integer from 0 to 59")]),
+        ("<doclang version=\"0.10\"><track><bdiv/><seconds value=\"60\"/></track></doclang>", &[("xsd", "/doclang/track[1]/seconds[1]", "value=\"60\" on <seconds> is not an integer from 0 to 59")]),
         ("<doclang><text><href/>a</text></doclang>", &[("xsd", "/doclang/text[1]/href[1]", "<href> requires a uri attribute")]),
         ("<text>a</text>", &[("xsd", "/text", "root element is <text>, not <doclang>")]),
         ("<doclang><text><thread thread_id=\"1\"/>a</text><heading level=\"1\"><thread thread_id=\"1\"/>b</heading></doclang>", &[("thread-host-type-consistency", "/doclang", "all thread elements with the same thread_id must use the same host element type; thread_id 1 mixes types")]),
-        ("<doclang><track>words<bdiv/><seconds value=\"1\"/></track></doclang>", &[("track-structure", "/doclang/track[1]", "Track must not contain non-whitespace text before its first cue block (bdiv); found \"words\"")]),
+        ("<doclang version=\"0.10\"><track>words<bdiv/><seconds value=\"1\"/></track></doclang>", &[("track-structure", "/doclang/track[1]", "Track must not contain non-whitespace text before its first cue block (bdiv); found \"words\"")]),
         ("<doclang><field_region><field_item><key>a</key><key>b</key></field_item></field_region></doclang>", &[("field-structure-placement", "/doclang/field_region[1]/field_item[1]", "a field_item may contain at most one own descendant key; found own-key-count=2")]),
-        ("<doclang><text><location value=\"1\"/><location value=\"2\"/>a</text></doclang>", &[("xsd", "/doclang/text[1]", "<text> has 2 <location> elements; a location block is exactly four"), ("location-block-order", "/doclang/text[1]", "location block must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm, where *_norm is each coordinate normalized by its effective resolution")]),
+        ("<doclang version=\"0.10\"><text><location value=\"1\"/><location value=\"2\"/>a</text></doclang>", &[("xsd", "/doclang/text[1]", "<text> has 2 <location> elements; a location block is exactly four"), ("location-block-order", "/doclang/text[1]", "location block must satisfy x0_norm <= x1_norm and y0_norm <= y1_norm, where *_norm is each coordinate normalized by its effective resolution")]),
         ("<doclang><thread thread_id=\"1\"/><text><xref thread_id=\"1\"/><href uri=\"x\"/>a</text></doclang>", &[("xsd", "/doclang", "<thread> belongs in the element head of <doclang>, before any content"), ("xsd", "/doclang/text[1]", "<href> is out of order in the element head of <text>"), ("xref-href-mutual-exclusivity", "/doclang/text[1]", "element head must not contain both xref and href elements; they are mutually exclusive")]),
         ("<doclang><text><xref thread_id=\"7\"/>a</text></doclang>", &[("xref-thread-defined", "/doclang/text[1]/xref[1]", "xref references thread_id=\"7\" but no thread element defines that id")]),
         ];
@@ -1821,8 +2031,8 @@ mod tests {
     fn another_or_no_version_is_a_warning_and_still_valid() {
         let current = format!("<doclang version=\"{}\"/>", crate::SPEC_VERSION);
         assert_eq!(validate(&Document::parse(&current).unwrap()), []);
-        for compatible in crate::COMPATIBLE_VERSIONS {
-            let src = format!("<doclang version=\"{compatible}\"/>");
+        for earlier in crate::EARLIER_VERSIONS {
+            let src = format!("<doclang version=\"{earlier}\"/>");
             assert_eq!(validate(&Document::parse(&src).unwrap()), []);
         }
         for src in ["<doclang version=\"0.8\"/>", "<doclang/>"] {
@@ -2176,8 +2386,8 @@ mod tests {
             findings("<doclang><text><xref thread_id=\"9\"/>x</text></doclang>")
                 .contains(&(Layer::Rules, "xref-thread-defined"))
         );
-        assert!(findings("<doclang><text><location value=\"512\"/><location value=\"0\"/><location value=\"0\"/><location value=\"0\"/>x</text></doclang>").contains(&(Layer::Rules, "location-value-range")));
-        assert!(findings("<doclang><text><location value=\"5\"/><location value=\"0\"/><location value=\"1\"/><location value=\"0\"/>x</text></doclang>").contains(&(Layer::Rules, "location-block-order")));
+        assert!(findings("<doclang version=\"0.10\"><text><location value=\"512\"/><location value=\"0\"/><location value=\"0\"/><location value=\"0\"/>x</text></doclang>").contains(&(Layer::Rules, "location-value-range")));
+        assert!(findings("<doclang version=\"0.10\"><text><location value=\"5\"/><location value=\"0\"/><location value=\"1\"/><location value=\"0\"/>x</text></doclang>").contains(&(Layer::Rules, "location-block-order")));
         assert!(findings("<doclang><key>x</key></doclang>")
             .contains(&(Layer::Rules, "field-structure-placement")));
         assert!(findings("<doclang><picture><tabular/></picture></doclang>")

@@ -30,9 +30,16 @@ pub mod whitespace;
 /// has a switch for injecting it, so a missing namespace is not an error here.
 pub const NAMESPACE: &str = "https://www.doclang.ai/ns/v0";
 
-/// The specification version this crate targets, in the `MAJOR.MINOR` form
-/// the `version` attribute of the root element carries. Every 0.x minor is a
-/// breaking change by the spec's own rule, so this is exact rather than a floor.
-pub const SPEC_VERSION: &str = "0.10";
+/// The newest specification version this crate implements, in the
+/// `MAJOR.MINOR` form the `version` attribute of the root element has. A
+/// document that declares no version, or one not known here, is checked
+/// against it.
+pub const SPEC_VERSION: &str = "0.12";
 
-pub const COMPATIBLE_VERSIONS: &[&str] = &["0.9"];
+/// The earlier versions a document may declare and be checked against. Every
+/// 0.x minor may change the rules, so each is its own set.
+pub const EARLIER_VERSIONS: &[&str] = &["0.9", "0.10", "0.11"];
+
+/// Two versions whose schemas differ in nothing but the version they name,
+/// so that one set of rules here serves both.
+pub const SAME_SCHEMA: (&str, &str) = ("0.9", "0.10");

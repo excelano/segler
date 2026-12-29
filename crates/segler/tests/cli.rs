@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use segler_core::{COMPATIBLE_VERSIONS, SPEC_VERSION};
+use segler_core::SAME_SCHEMA;
 use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 
@@ -435,10 +435,7 @@ fn spec_checkout(earlier_changes: &str) -> TempDir {
     let schema = |version: &str, patch: u32, body: &str| {
         format!("<xs:schema version=\"{version}.{patch}\">{body}</xs:schema>")
     };
-    for (version, patch, body) in [
-        (SPEC_VERSION, 1, ""),
-        (COMPATIBLE_VERSIONS[0], 0, earlier_changes),
-    ] {
+    for (version, patch, body) in [(SAME_SCHEMA.1, 1, ""), (SAME_SCHEMA.0, 0, earlier_changes)] {
         let at = schemas.join(version);
         fs::create_dir_all(&at).unwrap();
         fs::write(at.join("doclang.xsd"), schema(version, patch, body)).unwrap();
@@ -482,8 +479,8 @@ fn corpus_reports_a_compatible_version_whose_schema_changed() {
     assert!(!run.ok);
     assert!(
         run.stdout.contains(&format!(
-            "compatible  doclang.xsd of DocLang {} differs from {SPEC_VERSION}'s in more than its version",
-            COMPATIBLE_VERSIONS[0]
+            "compatible  doclang.xsd of DocLang {} differs from {}'s in more than its version",
+            SAME_SCHEMA.0, SAME_SCHEMA.1
         )),
         "{}",
         run.stdout

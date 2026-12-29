@@ -77,6 +77,7 @@ kinds! {
     Picture = "picture": Semantic,
     Marker = "marker": Semantic,
     Group = "group": Semantic,
+    Surface = "surface": Semantic,
     FieldHeading = "field_heading": Semantic,
     FieldItem = "field_item": Semantic,
     Key = "key": Semantic,
@@ -146,7 +147,7 @@ impl Kind {
     }
 
     /// The position of a property element in the head's fixed order:
-    /// label, thread, xref or href, layer, the four locations, captions,
+    /// label, thread, xref or href, layer, the locations, captions,
     /// description, summary, custom. `None` for anything that is not a
     /// property element.
     pub fn head_slot(self) -> Option<u8> {
@@ -181,7 +182,7 @@ pub fn kind(el: &Element) -> Option<Kind> {
 /// the element names one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Coord {
-    pub value: u32,
+    pub value: i64,
     pub resolution: Option<u32>,
 }
 
@@ -189,32 +190,51 @@ impl Coord {
     /// The coordinate as a fraction of the page along its axis.
     pub fn fraction(self, default_resolution: u32) -> f64 {
         let res = self.resolution.unwrap_or(default_resolution).max(1);
-        f64::from(self.value) / f64::from(res)
+        self.value as f64 / f64::from(res)
     }
 }
 
-/// A bounding box from the four `location` elements of a head, in the
-/// spec's order: `x_min, y_min, x_max, y_max` from the top left of the page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Bounds {
-    pub x_min: Coord,
-    pub y_min: Coord,
-    pub x_max: Coord,
-    pub y_max: Coord,
-}
+/// Where an element is on its page: the four `location` elements of an
+/// upright box, `x_min, y_min, x_max, y_max` from the top left, or the eight
+/// of a quadrilateral, its corners clockwise from the content's own top left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bounds(Vec<Coord>);
 
 impl Bounds {
-    /// `[x_min, y_min, x_max, y_max]` as fractions of the page, given the
-    /// document's `(width, height)` default resolution.
-    pub fn fractions(&self, default_resolution: (u32, u32)) -> [f64; 4] {
-        let (w, h) = default_resolution;
-        [
-            self.x_min.fraction(w),
-            self.y_min.fraction(h),
-            self.x_max.fraction(w),
-            self.y_max.fraction(h),
-        ]
+    /// The grid values in document order, x and y in turn.
+    pub fn values(&self) -> Vec<i64> {
+        self.0.iter().map(|c| c.value).collect()
     }
+
+    /// The four corners, clockwise, as fractions of the page, given the
+    /// document's `(width, height)` default resolution.
+    pub fn corners(&self, default_resolution: (u32, u32)) -> [[f64; 2]; 4] {
+        let (w, h) = default_resolution;
+        let at = |i: usize| self.0[i].fraction(if i % 2 == 0 { w } else { h });
+        if self.0.len() == 4 {
+            let [x0, y0, x1, y1] = [at(0), at(1), at(2), at(3)];
+            [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+        } else {
+            [0, 2, 4, 6].map(|i| [at(i), at(i + 1)])
+        }
+    }
+}
+
+/// `[x_min, y_min, x_max, y_max]` of the upright box around `corners`.
+pub fn upright(corners: &[[f64; 2]; 4]) -> [f64; 4] {
+    let least = |axis: usize| {
+        corners
+            .iter()
+            .map(|c| c[axis])
+            .fold(f64::INFINITY, f64::min)
+    };
+    let most = |axis: usize| {
+        corners
+            .iter()
+            .map(|c| c[axis])
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    [least(0), least(1), most(0), most(1)]
 }
 
 /// An element head, read from the leading property children of a semantic
@@ -254,7 +274,7 @@ pub fn head(el: &Element) -> Head<'_> {
         custom: None,
         body: 0..el.children().len(),
     };
-    let mut locations: Vec<Coord> = Vec::with_capacity(4);
+    let mut locations: Vec<Coord> = Vec::new();
     let mut body_start = el.children().len();
 
     for (i, node) in el.children().iter().enumerate() {
@@ -275,7 +295,7 @@ pub fn head(el: &Element) -> Head<'_> {
             Some(Kind::Xref) => head.xref = child.attr("thread_id").and_then(|v| v.parse().ok()),
             Some(Kind::Href) => head.href = child.attr("uri"),
             Some(Kind::Layer) => head.layer = child.attr("value").unwrap_or("body"),
-            Some(Kind::Location) if locations.len() < 4 => {
+            Some(Kind::Location) => {
                 if let Some(value) = child.attr("value").and_then(|v| v.parse().ok()) {
                     locations.push(Coord {
                         value,
@@ -294,13 +314,8 @@ pub fn head(el: &Element) -> Head<'_> {
         }
     }
 
-    if let [x_min, y_min, x_max, y_max] = locations[..] {
-        head.bounds = Some(Bounds {
-            x_min,
-            y_min,
-            x_max,
-            y_max,
-        });
+    if matches!(locations.len(), 4 | 8) {
+        head.bounds = Some(Bounds(locations));
     }
     head.body = body_start..el.children().len();
     head
@@ -384,11 +399,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_quadrilateral_keeps_its_corners() {
+        let locations: String = [128, 0, 256, 128, 128, 256, -64, 128]
+            .map(|v| format!("<location value=\"{v}\"/>"))
+            .concat();
+        let doc =
+            Document::parse(&format!("<doclang><text>{locations}a</text></doclang>")).unwrap();
+        let bounds = head(doc.root.child_elements().next().unwrap())
+            .bounds
+            .unwrap();
+        let corners = bounds.corners(default_resolution(&doc));
+        assert_eq!(
+            corners,
+            [[0.25, 0.0], [0.5, 0.25], [0.25, 0.5], [-0.125, 0.25]]
+        );
+        assert_eq!(upright(&corners), [-0.125, 0.0, 0.5, 0.5]);
+    }
+
+    #[test]
     fn every_kind_round_trips_through_its_name() {
         for k in Kind::ALL {
             assert_eq!(Kind::from_name(k.name()), Some(*k));
         }
-        assert_eq!(Kind::ALL.len(), 67);
+        assert_eq!(Kind::ALL.len(), 68);
         assert_eq!(Kind::from_name("acme_smiles"), None);
     }
 
@@ -413,15 +446,9 @@ mod tests {
         assert_eq!(h.href, Some("http://x"));
         assert_eq!(h.layer, "furniture");
         let b = h.bounds.unwrap();
+        assert_eq!(b.values()[2], 30);
         assert_eq!(
-            b.x_max,
-            Coord {
-                value: 30,
-                resolution: Some(100)
-            }
-        );
-        assert_eq!(
-            b.fractions((512, 512)),
+            upright(&b.corners((512, 512))),
             [10.0 / 512.0, 20.0 / 512.0, 0.3, 40.0 / 512.0]
         );
         assert_eq!(h.captions.len(), 1);

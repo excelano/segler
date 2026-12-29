@@ -15,6 +15,7 @@ use segler_core::doclang::Kind;
 use segler_core::otsl::{CellKind, Grid};
 use segler_core::session::{Command, ElementView, PageView, Session, TextTarget};
 use segler_core::tree::ElementId;
+use segler_core::validate::Edition;
 use segler_core::validate::Finding;
 
 use crate::document::cell_kind_name;
@@ -198,7 +199,7 @@ pub struct Editor {
     for_element: Option<ElementId>,
     text: String,
     label: String,
-    bounds: [u32; 4],
+    bounds: Vec<i64>,
 }
 
 impl Editor {
@@ -211,7 +212,7 @@ impl Editor {
             .field_text(TextTarget::Body(view.id))
             .unwrap_or_else(|| view.body_text.clone());
         self.label = view.label.clone().unwrap_or_default();
-        self.bounds = view.bounds.unwrap_or([0, 0, 0, 0]);
+        self.bounds = view.bounds.clone().unwrap_or_else(|| vec![0; 4]);
     }
 
     pub fn show(
@@ -352,20 +353,32 @@ impl Editor {
                             ui.label(t("Box"));
                             ui.horizontal(|ui| {
                                 let mut changed = false;
-                                for (i, v) in self.bounds.iter_mut().enumerate() {
-                                    let limit = if i % 2 == 0 { width } else { height };
-                                    let r = ui.add(
-                                        egui::DragValue::new(v).range(0..=limit.saturating_sub(1)),
-                                    );
-                                    // A typed value arrives when the field loses
-                                    // focus, a dragged one when the drag stops;
-                                    // `changed()` fires on neither frame.
-                                    changed |= r.drag_stopped() || r.lost_focus();
-                                }
-                                if changed && view.bounds != Some(self.bounds) {
+                                // Only from 0.12 may a point be off the page.
+                                let on_page = session.edition() < Edition::V0_12;
+                                ui.vertical(|ui| {
+                                    for row in self.bounds.chunks_mut(4) {
+                                        ui.horizontal(|ui| {
+                                            for (i, v) in row.iter_mut().enumerate() {
+                                                let axis = if i % 2 == 0 { width } else { height };
+                                                let range = if on_page {
+                                                    0..=i64::from(axis) - 1
+                                                } else {
+                                                    i64::from(i32::MIN)..=i64::from(i32::MAX)
+                                                };
+                                                let r =
+                                                    ui.add(egui::DragValue::new(v).range(range));
+                                                // A typed value arrives when the field loses
+                                                // focus, a dragged one when the drag stops;
+                                                // `changed()` fires on neither frame.
+                                                changed |= r.drag_stopped() || r.lost_focus();
+                                            }
+                                        });
+                                    }
+                                });
+                                if changed && view.bounds.as_ref() != Some(&self.bounds) {
                                     out.commands.push(Command::SetBounds {
                                         id,
-                                        bounds: Some(self.bounds),
+                                        bounds: Some(self.bounds.clone()),
                                     });
                                 }
                                 if view.bounds.is_some() {
@@ -375,11 +388,11 @@ impl Editor {
                                 } else if ui.small_button(t("Add")).clicked() {
                                     out.commands.push(Command::SetBounds {
                                         id,
-                                        bounds: Some([
+                                        bounds: Some(vec![
                                             0,
                                             0,
-                                            width.saturating_sub(1),
-                                            height.saturating_sub(1),
+                                            i64::from(width) - 1,
+                                            i64::from(height) - 1,
                                         ]),
                                     });
                                 }

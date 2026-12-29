@@ -66,6 +66,7 @@ pub struct CellBlock {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cue {
     pub bdiv: ElementId,
+    /// Empty where the cue has no time.
     pub start: String,
     pub end: Option<String>,
     pub chapter: Option<(ElementId, Vec<Run>)>,
@@ -78,6 +79,8 @@ pub struct Cue {
 pub struct Turn {
     pub speaker: Option<(ElementId, Vec<Run>)>,
     pub runs: Vec<Run>,
+    /// The semantic elements of a turn that is not a line of text.
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -301,7 +304,7 @@ pub fn block_of(el: &Element) -> Block {
             text: read_text(body),
             plain: is_plain(body),
         },
-        Kind::Group | Kind::FieldRegion | Kind::FieldItem => Block::Container {
+        Kind::Group | Kind::Surface | Kind::FieldRegion | Kind::FieldItem => Block::Container {
             id,
             kind,
             blocks: blocks_of(body),
@@ -468,19 +471,23 @@ pub fn item_bodies(list: &Element, body_start: usize) -> Vec<(ElementId, Range<u
                 Node::Element(e) => e.id(),
                 _ => unreachable!("a divider is an element"),
             };
-            // The item's own head, if it is a virtual text, precedes its body.
-            let mut start = at + 1;
-            while start < end {
-                match &children[start] {
-                    Node::Element(e) if doclang::kind(e).is_some_and(Kind::is_property) => {
-                        start += 1
-                    }
-                    _ => break,
-                }
-            }
-            (id, start..end)
+            (id, after_head(children, at + 1..end))
         })
         .collect()
+}
+
+/// `range` without the element head a virtual text may open with.
+fn after_head(children: &[Node], range: Range<usize>) -> Range<usize> {
+    let mut start = range.start;
+    for i in range.clone() {
+        match &children[i] {
+            Node::Element(e) if doclang::kind(e).is_some_and(Kind::is_property) => start = i + 1,
+            Node::Text(t) if t.value().trim_matches(is_space).is_empty() => {}
+            Node::Comment(_) | Node::Pi { .. } => {}
+            _ => break,
+        }
+    }
+    start..range.end
 }
 
 pub struct CueParts {
@@ -553,13 +560,13 @@ pub fn turn_ranges(
         .collect();
     let mut turns = Vec::new();
     let first_end = voices.first().copied().unwrap_or(transcript.end);
-    let lead = transcript.start..first_end;
+    let lead = after_head(children, transcript.start..first_end);
     if voices.is_empty() || !whitespace::read(&children[lead.clone()]).is_empty() {
         turns.push((None, lead));
     }
     for (n, &voice) in voices.iter().enumerate() {
         let end = voices.get(n + 1).copied().unwrap_or(transcript.end);
-        turns.push((Some(voice), voice + 1..end));
+        turns.push((Some(voice), after_head(children, voice + 1..end)));
     }
     turns
 }
@@ -662,11 +669,15 @@ fn track_block(track: &Element) -> Block {
             let (start, end) = timestamp(track, &parts.times);
             let turns = turn_ranges(track, parts.transcript.clone())
                 .into_iter()
-                .map(|(voice, range)| Turn {
-                    speaker: voice
-                        .and_then(|v| element_at(track, v))
-                        .map(|v| (v.id(), runs_in(v))),
-                    runs: runs_of(&track.children()[range], Style::default()).0,
+                .map(|(voice, range)| {
+                    let (runs, blocks) = runs_of(&track.children()[range], Style::default());
+                    Turn {
+                        speaker: voice
+                            .and_then(|v| element_at(track, v))
+                            .map(|v| (v.id(), runs_in(v))),
+                        runs,
+                        blocks,
+                    }
                 })
                 .collect();
             Cue {
@@ -761,6 +772,19 @@ mod tests {
 
     /// The example in the spec's section on whitespace handling, with the
     /// reading it gives.
+    #[test]
+    fn a_conversation_reads_as_turns_without_times() {
+        let b = first("<track><bdiv/><voice>user</voice>\n <label value=\"q\"/>\n Why?<bdiv/><voice>assistant</voice><text>So.</text><formula>x</formula></track>");
+        let Block::Track { cues, .. } = b else {
+            panic!("{b:?}")
+        };
+        assert_eq!(cues[0].start, "");
+        assert_eq!(cues[0].turns[0].runs[0].text, "Why?");
+        assert!(cues[0].turns[0].blocks.is_empty());
+        assert!(cues[1].turns[0].runs.is_empty());
+        assert_eq!(cues[1].turns[0].blocks.len(), 2);
+    }
+
     #[test]
     fn a_track_reads_as_cue_blocks_with_times_chapters_and_turns() {
         let b = first("<track><cover><src uri=\"c.png\"/></cover><bdiv/><minutes value=\"1\"/><seconds value=\"4\"/><minutes value=\"1\"/><seconds value=\"9\"/><msecs value=\"500\"/><chapter>Intro</chapter><frame><src uri=\"f.png\"/></frame>Before. <voice>Ann</voice> Hello <bold>all</bold>.<bdiv/><hours value=\"1\"/><seconds value=\"0\"/>Late.</track>");
