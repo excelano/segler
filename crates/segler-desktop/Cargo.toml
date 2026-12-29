@@ -34,6 +34,12 @@ rfd = "0.17"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 # A picture's `src` may be a data: URI with a base64 payload (spec §src).
 base64 = "0.23"
+# `src/fallback_fonts.rs` finds a font on the machine for a script egui's own
+# fonts lack, and `src/right_to_left.rs` puts Arabic and Hebrew in reading
+# order. All three are pure Rust. duckling has the same two files.
+fontdb = { version = "0.24", default-features = false, features = ["fs", "memmap", "fontconfig"] }
+ttf-parser = "0.25"
+unicode-bidi = "0.3"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # `winit` answers the system theme on Windows and macOS and returns `None` on

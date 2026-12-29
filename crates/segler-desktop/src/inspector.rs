@@ -6,6 +6,7 @@
 //! Built with AI assistance (Claude, Anthropic)
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use eframe::egui::{self, Align};
 use potext::fill;
@@ -18,8 +19,9 @@ use segler_core::tree::ElementId;
 use segler_core::validate::Edition;
 use segler_core::validate::Finding;
 
-use crate::document::cell_kind_name;
+use crate::document::{cell_kind_name, field_layouter};
 use crate::page::color_for;
+use crate::right_to_left::ordered;
 
 /// What a pane asked for this frame.
 #[derive(Default)]
@@ -167,8 +169,7 @@ pub fn structure(
                     }
                     let response = ui.selectable_label(is_selected, text);
                     let excerpt = ui.add(
-                        egui::Label::new(egui::RichText::new(&row.excerpt).weak())
-                            .truncate()
+                        egui::Label::new(weak(ui, &row.excerpt, egui::TextWrapMode::Truncate))
                             .sense(egui::Sense::click()),
                     );
                     if response.clicked() || excerpt.clicked() {
@@ -404,8 +405,10 @@ impl Editor {
                 ui.add_space(8.0);
                 if view.editable_text {
                     ui.label(t("Text"));
+                    let body_font = egui::TextStyle::Body.resolve(ui.style());
                     let r = ui.add(
                         egui::TextEdit::multiline(&mut self.text)
+                            .layouter(&mut field_layouter(&body_font))
                             .desired_rows(4)
                             .desired_width(f32::INFINITY),
                     );
@@ -455,7 +458,11 @@ impl Editor {
                         .split_whitespace()
                         .collect::<Vec<_>>()
                         .join(" ");
-                    ui.add(egui::Label::new(egui::RichText::new(collapsed).weak()).wrap());
+                    ui.add(egui::Label::new(weak(
+                        ui,
+                        &collapsed,
+                        egui::TextWrapMode::Wrap,
+                    )));
                 }
 
                 if let Some((table, row, col)) = cell.filter(|(t, ..)| *t == view.id) {
@@ -501,14 +508,26 @@ impl Editor {
                 ui.add_space(12.0);
                 ui.label(t("Markup"));
                 let mut markup = view.markup.as_str();
+                let code_font = egui::TextStyle::Monospace.resolve(ui.style());
                 ui.add(
                     egui::TextEdit::multiline(&mut markup)
                         .code_editor()
+                        .layouter(&mut field_layouter(&code_font))
                         .desired_width(f32::INFINITY)
                         .interactive(false),
                 );
             });
     }
+}
+
+/// A document's own words in the weak colour, right-to-left ones in order.
+fn weak(ui: &egui::Ui, text: &str, wrap: egui::TextWrapMode) -> Arc<egui::Galley> {
+    let text = egui::WidgetText::from(egui::RichText::new(text).weak());
+    let width = ui.available_width();
+    ordered(
+        ui,
+        text.into_galley(ui, Some(wrap), width, egui::TextStyle::Body),
+    )
 }
 
 /// The problems list: every finding, and a click goes to its element.

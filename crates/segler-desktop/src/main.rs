@@ -30,6 +30,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod document;
+mod fallback_fonts;
 mod inspector;
 // The one exception to `deny(unsafe_code)` above, and the only module in this
 // application that writes `unsafe`. macOS is the only platform of the three
@@ -38,6 +39,7 @@ mod inspector;
 #[allow(unsafe_code)]
 mod opened_document;
 mod page;
+mod right_to_left;
 mod system_theme;
 
 /// The messages this window draws, in the language the desktop asks for.
@@ -65,6 +67,7 @@ const CATALOGUES: &[(&str, &str)] = &[
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, Key, Modifiers, ViewportCommand};
+use fallback_fonts::FallbackFonts;
 use segler_core::session::{Command, Session, TextTarget};
 use segler_core::tree::ElementId;
 
@@ -170,7 +173,8 @@ fn main() -> eframe::Result {
             opened_document::wake_with(&cc.egui_ctx);
 
             system_theme::follow(&cc.egui_ctx);
-            Ok(Box::new(App::start(path)))
+            let fonts = FallbackFonts::spawn(cc.egui_ctx.clone());
+            Ok(Box::new(App::start(path, fonts)))
         }),
     )
 }
@@ -214,6 +218,7 @@ fn flattening_target(command: &Command) -> Option<(TextTarget, &str)> {
 }
 
 struct App {
+    fallback_fonts: FallbackFonts,
     session: Option<Session>,
     page_number: usize,
     /// The zoom factor, or `None` to fit the page to the pane's width,
@@ -243,8 +248,9 @@ struct App {
 }
 
 impl App {
-    fn start(path: Option<PathBuf>) -> Self {
+    fn start(path: Option<PathBuf>, fallback_fonts: FallbackFonts) -> Self {
         let mut app = App {
+            fallback_fonts,
             session: None,
             page_number: 1,
             zoom: None,
@@ -272,6 +278,7 @@ impl App {
     fn open(&mut self, path: &Path) {
         match Session::open(path) {
             Ok(session) => {
+                self.fallback_fonts.cover(&session.markup());
                 self.session = Some(session);
                 self.page_number = 1;
                 self.zoom = None;
@@ -402,6 +409,22 @@ impl App {
             };
             self.editor = Editor::default();
         }
+    }
+
+    /// Find fonts for what a person types or pastes, as it arrives.
+    fn cover_typed(&self, ctx: &egui::Context) {
+        ctx.input(|input| {
+            for event in &input.events {
+                match event {
+                    egui::Event::Text(text)
+                    | egui::Event::Paste(text)
+                    | egui::Event::Ime(egui::ImeEvent::Commit(text)) => {
+                        self.fallback_fonts.cover(text);
+                    }
+                    _ => {}
+                }
+            }
+        });
     }
 
     fn go_to_page(&mut self, number: usize) {
@@ -737,6 +760,7 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.cover_typed(&ctx);
 
         if ctx.input(|i| i.viewport().close_requested())
             && !self.allow_close

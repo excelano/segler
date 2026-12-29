@@ -13,11 +13,12 @@
 //! Built with AI assistance (Claude, Anthropic)
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{
-    self, Align, Color32, FontId, Key, Sense, Stroke, StrokeKind, TextFormat, TextureHandle,
-    TextureOptions, Vec2,
+    self, Align, Color32, FontId, Galley, Key, Sense, Stroke, StrokeKind, TextFormat,
+    TextureHandle, TextureOptions, Vec2,
 };
 use potext::fill;
 use segler_core::blocks::{Block, CellBlock, Cue, Run, Style};
@@ -29,6 +30,7 @@ use segler_core::tree::ElementId;
 use crate::i18n::t;
 
 use crate::page::color_for;
+use crate::right_to_left::ordered;
 
 /// What the pane asked for this frame.
 #[derive(Default)]
@@ -234,7 +236,8 @@ impl Cx<'_> {
                                     return;
                                 }
                                 if !item.runs.is_empty() {
-                                    let job = layout(
+                                    let text = layout(
+                                        ui,
                                         &item.runs,
                                         FontId::proportional(15.0),
                                         Style::default(),
@@ -242,7 +245,7 @@ impl Cx<'_> {
                                         ui.available_width(),
                                     );
                                     let label =
-                                        ui.add(egui::Label::new(job).wrap().sense(Sense::click()));
+                                        ui.add(egui::Label::new(text).wrap().sense(Sense::click()));
                                     // The `ldiv` is what the tree and the
                                     // element pane know an item by, so a
                                     // click selects that rather than the list.
@@ -278,14 +281,15 @@ impl Cx<'_> {
                 let selected = self.selection.element == Some(*id);
                 for c in captions {
                     let s = style(false, true);
-                    let job = layout(
+                    let text = layout(
+                        ui,
                         c,
                         FontId::proportional(13.5),
                         s,
                         ui.visuals().weak_text_color(),
                         ui.available_width(),
                     );
-                    ui.add(egui::Label::new(job).wrap());
+                    ui.add(egui::Label::new(text).wrap());
                 }
                 let (response, _) = framed(ui, *id, selected, color_for(*kind), |ui| {
                     self.table(ui, *id, *rows, *cols, cells);
@@ -339,14 +343,15 @@ impl Cx<'_> {
                     }
                     for c in captions {
                         let s = style(false, true);
-                        let job = layout(
+                        let text = layout(
+                            ui,
                             c,
                             FontId::proportional(13.5),
                             s,
                             ui.visuals().weak_text_color(),
                             ui.available_width(),
                         );
-                        ui.add(egui::Label::new(job).wrap());
+                        ui.add(egui::Label::new(text).wrap());
                     }
                 });
                 self.select_on_click(ui, &response, *id);
@@ -410,14 +415,15 @@ impl Cx<'_> {
                 let (response, _) =
                     framed(ui, *id, selected, ui.visuals().weak_text_color(), |ui| {
                         ui.small(format!("<{name}>"));
-                        let job = layout(
+                        let text = layout(
+                            ui,
                             runs,
                             FontId::proportional(15.0),
                             Style::default(),
                             ui.visuals().text_color(),
                             ui.available_width(),
                         );
-                        ui.add(egui::Label::new(job).wrap());
+                        ui.add(egui::Label::new(text).wrap());
                     });
                 self.select_on_click(ui, &response, *id);
             }
@@ -442,12 +448,12 @@ impl Cx<'_> {
             return;
         }
         let color = color.unwrap_or(ui.visuals().text_color());
-        let job = layout(runs, font, base, color, ui.available_width() - 12.0);
+        let text = layout(ui, runs, font, base, color, ui.available_width() - 12.0);
         let (response, label) = framed(ui, id, selected, color_for(kind), |ui| {
             let text = if runs.is_empty() {
                 egui::WidgetText::from(egui::RichText::new(t("(empty)")).weak().italics())
             } else {
-                job.into()
+                text.into()
             };
             ui.add(egui::Label::new(text).wrap().sense(Sense::click()))
         });
@@ -507,7 +513,8 @@ impl Cx<'_> {
         };
         let response = ui.add(
             egui::TextEdit::multiline(&mut editing.buffer)
-                .font(font)
+                .layouter(&mut field_layouter(&font))
+                .font(font.clone())
                 .desired_width(f32::INFINITY)
                 .desired_rows(1),
         );
@@ -631,7 +638,8 @@ impl Cx<'_> {
                     return;
                 }
                 let base = style(cell.kind.is_header(), false);
-                let job = layout(
+                let text = layout(
+                    ui,
                     &cell.runs,
                     FontId::proportional(14.0),
                     base,
@@ -641,7 +649,7 @@ impl Cx<'_> {
                 let text: egui::WidgetText = if cell.runs.is_empty() && cell.blocks.is_empty() {
                     egui::RichText::new(" ").size(14.0).into()
                 } else {
-                    job.into()
+                    text.into()
                 };
                 let response = ui.add_sized(
                     Vec2::new(ui.available_width(), 16.0),
@@ -808,6 +816,7 @@ impl Cx<'_> {
             egui::WidgetText::from(egui::RichText::new(t("(empty)")).weak().italics())
         } else {
             layout(
+                ui,
                 runs,
                 font,
                 base,
@@ -938,8 +947,15 @@ fn framed<R>(
     (early.unwrap_or(inner.response), inner.inner)
 }
 
-/// Lay runs out in one job, styles applied per run.
-fn layout(runs: &[Run], font: FontId, base: Style, color: Color32, wrap_width: f32) -> LayoutJob {
+/// Lay runs out as one text, styles applied per run.
+fn layout(
+    ui: &egui::Ui,
+    runs: &[Run],
+    font: FontId,
+    base: Style,
+    color: Color32,
+    wrap_width: f32,
+) -> Arc<Galley> {
     let mut job = LayoutJob::default();
     job.wrap.max_width = wrap_width.max(50.0);
     for run in runs {
@@ -978,7 +994,20 @@ fn layout(runs: &[Run], font: FontId, base: Style, color: Color32, wrap_width: f
         // brighter colour and, for headings, by size.
         job.append(&run.text, 0.0, format);
     }
-    job
+    ordered(ui, ui.fonts_mut(|fonts| fonts.layout_job(job)))
+}
+
+/// The layout of a text field, which is egui's own with right-to-left words in
+/// reading order.
+pub fn field_layouter(
+    font: &FontId,
+) -> impl FnMut(&egui::Ui, &dyn egui::TextBuffer, f32) -> Arc<Galley> + '_ {
+    move |ui, text, wrap_width| {
+        let color = ui.visuals().widgets.inactive.text_color();
+        let mut job = LayoutJob::simple(text.as_str().to_owned(), font.clone(), color, wrap_width);
+        job.keep_trailing_whitespace = true;
+        ordered(ui, ui.fonts_mut(|fonts| fonts.layout_job(job)))
+    }
 }
 
 /// The cell kinds a person may choose in the element pane.
