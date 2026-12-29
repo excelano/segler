@@ -1751,18 +1751,28 @@ fn body_text(el: &Element, body: std::ops::Range<usize>) -> String {
     out
 }
 
+/// The beginning of a text, cut between words where there is a place to cut.
+/// Chinese and Japanese have no spaces and a web address has none either, so a
+/// word too long for the row is itself cut.
 fn excerpt(text: &str) -> String {
-    let words: Vec<&str> = text.split_whitespace().collect();
+    const LIMIT: usize = 60;
     let mut out = String::new();
-    for w in words {
-        if out.len() + w.len() > 60 {
+    let mut length = 0;
+    for word in text.split_whitespace() {
+        let room = LIMIT - length;
+        let count = word.chars().count() + usize::from(length > 0);
+        if count > room {
+            if length == 0 {
+                out.extend(word.chars().take(room));
+            }
             out.push('…');
             break;
         }
-        if !out.is_empty() {
+        if length > 0 {
             out.push(' ');
         }
-        out.push_str(w);
+        out.push_str(word);
+        length += count;
     }
     out
 }
@@ -1796,6 +1806,17 @@ mod tests {
 
     fn id_at(s: &Session, path: &str) -> ElementId {
         s.find_by_path(path).unwrap()
+    }
+
+    #[test]
+    fn an_excerpt_of_a_text_without_spaces_is_its_beginning() {
+        let chinese = "文".repeat(70);
+        assert_eq!(excerpt(&chinese), format!("{}…", "文".repeat(60)));
+        assert_eq!(excerpt(&"文".repeat(60)), "文".repeat(60));
+        let words = "word ".repeat(20);
+        let cut = excerpt(&words);
+        assert!(cut.ends_with("word…") && cut.chars().count() <= 61, "{cut}");
+        assert_eq!(excerpt("  two   words "), "two words");
     }
 
     #[test]
