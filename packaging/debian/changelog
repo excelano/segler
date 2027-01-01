@@ -1,3 +1,9 @@
+segler (0.5.1) unstable; urgency=medium
+
+  * --help and --version answer on the command line
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 01 Jan 2027 11:54:01 -0600
+
 segler (0.5.0) unstable; urgency=medium
 
   * The window shows and edits Chinese, Japanese, Korean, Arabic, Hebrew, Hindi and other scripts
