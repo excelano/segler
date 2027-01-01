@@ -15,6 +15,8 @@ rust-version.workspace = true
 xmlparser.workspace = true
 thiserror.workspace = true
 zip.workspace = true
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 tempfile.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -25,3 +27,6 @@ tempfile.workspace = true
 # both crates are already in the desktop crate's tree under `winit` and `rfd`.
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSURL", "NSFileManager", "NSPathUtilities", "NSError", "NSArray", "NSEnumerator"] }
+
+[dev-dependencies]
+tempfile.workspace = true
