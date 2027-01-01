@@ -33,10 +33,16 @@ It is a windowed application, normally started by opening a document from a
 file manager rather than from a shell. The package registers the two DocLang
 media types, the desktop entry and the icons that make that work.
 .SH OPTIONS
-There are none.
+.TP
+.B \-h ", " \-\-help
+Print a summary and open no window.
+.TP
+.B \-V ", " \-\-version
+Print the version and open no window.
+.PP
 .B segler\-desktop
 is a window rather than a command\-line interface, and it takes one optional
-positional argument and nothing else. For a command\-line interface to the
+positional argument. For a command\-line interface to the
 same library, see
 .BR segler (1).
 .SH ARGUMENTS

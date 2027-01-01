@@ -29,6 +29,7 @@
 // still has somewhere to go.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod command_line;
 mod document;
 mod fallback_fonts;
 mod inspector;
@@ -114,6 +115,7 @@ fn window_icon() -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    command_line::answer();
     // Before anything that could put a sentence in front of somebody, which on
     // the next lines is a document named on the command line and the refusal it
     // may produce. The only call to `activate` in the application: nothing else
@@ -152,7 +154,7 @@ fn main() -> eframe::Result {
         viewport,
         ..Default::default()
     };
-    let path = std::env::args_os().nth(1).map(PathBuf::from);
+    let path = command_line::documents().next();
 
     // Before `eframe`, because macOS dispatches the document that launched this
     // application before `eframe`'s creation closure is reached, and AppKit's
